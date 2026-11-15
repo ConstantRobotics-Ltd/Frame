@@ -609,7 +609,6 @@ uint8_t* data{nullptr};
 Typical commands to build **Frame** library:
 
 ```bash
-git clone https://github.com/ConstantRobotics-Ltd/Frame.git
 cd Frame
 mkdir build
 cd build
@@ -617,7 +616,7 @@ cmake ..
 make
 ```
 
-If you want connect Frame library to your CMake project as source code you can make follow. For example, if your repository has structure:
+If you want to connect Frame library to your CMake project as source code you can make follow. For example, if your repository has structure:
 
 ```bash
 CMakeLists.txt
@@ -627,14 +626,7 @@ src
     yourLib.cpp
 ```
 
-You can add repository **Frame** as submodule by command:
-
-```bash
-cd <your repository folder>
-git submodule add https://github.com/ConstantRobotics-Ltd/Frame.git 3rdparty/Frame
-```
-
-In you repository folder will be created folder **3rdparty/Frame** which contains files of **Frame** repository. Or you can copy **Frame** repository folder directly to **3rdparty** folder of your repository. New structure of your repository:
+Create folder **3rdparty** in your repository and copy the folder of the library **Frame** there (for example from the folder **modules** of the RapidPixel SDK). New structure of your repository:
 
 ```bash
 CMakeLists.txt
