@@ -4,7 +4,7 @@
 
 # **Frame C++ class**
 
-**v5.1.1**
+**v5.1.2**
 
 
 
@@ -62,6 +62,7 @@ The **Frame** class describes a video frame; the other libraries of the SDK use 
 | 5.0.9   | 05.07.2024   | - CMake updated.                                             |
 | 5.1.0   | 04.10.2026   | - Review of the class, errors fixed: <br />- `deserialize(...)` could write beyond the allocated memory (the data size of the serialized data is larger than the pixel format needs), could free the memory twice (unknown pixel format) and used negative or overflowing sizes.<br />- Copy operator and copy constructor: memory freed twice or used after it was freed (empty source, size 0, failed allocation), frames with a data size that does not match the pixel format (for example compressed frames without dimensions) were copied without data.<br />- `release()` resets the pointer to data.<br />- `cloneTo(...)` releases the memory of the destination frame (memory leak).<br />- Compare operators and `serialize(...)` do not dereference a null data pointer.<br />- Frame sizes are calculated in 64 bit, sizes that do not fit in an int give an empty frame.<br />- The copy operator and `deserialize(...)` do not change the frame if the memory can not be allocated.<br />- Version of the serialization format is independent of the library version (format 5.0, compatible with 5.0.x).<br />- Interface not changed.<br />- Tests extended. |
 | 5.1.1   | 06.10.2026   | - `deserialize(...)`: use of released memory fixed if the serialized data is a part of the memory of the frame (the old memory was released before the data was copied), overlapping copy fixed if the memory of the frame is reused.<br />- `deserialize(...)` returns FALSE (does not throw `std::bad_alloc`) if the memory can not be allocated, as documented.<br />- Copy operator: overlapping copy fixed if the data of the source is a part of the memory of the destination.<br />- New memory is filled with zeros only behind the copied data.<br />- `MAKE_FOURCC_CODE` macro uses `static_cast`.<br />- Documentation: memory ownership and memory size rules.<br />- Tests extended (aliasing, all pixel formats), test data without `rand()`.<br />- Interface and class layout not changed (compatible with 5.0.x). |
+| 5.1.2   | 14.12.2026   | - Exploit-mitigation flags in the build of the library: stack protector, `_FORTIFY_SOURCE=2` in optimized builds, stack-clash and control-flow protection if the compiler supports them for the target, full RELRO and a non-executable stack for a dynamic library on Linux, `/sdl`, `/GS` and `/guard:cf` with MSVC. |
 
 
 
@@ -317,7 +318,7 @@ std::cout << "Frame class version: " << rapidpixel::Frame::getVersion() << std::
 Console output:
 
 ```bash
-Frame class version: 5.1.1
+Frame class version: 5.1.2
 ```
 
 
