@@ -74,7 +74,8 @@ void require(bool property) noexcept
 
 /// Serialize a frame. The buffer has exactly the size which the documentation
 /// asks for: a write behind it is found by the sanitizers.
-[[nodiscard]] std::vector<uint8_t> serializeFrame(rapidpixel::Frame& frame)
+[[nodiscard]] std::vector<uint8_t> serializeFrame(
+        const rapidpixel::Frame& frame)
 {
     std::vector<uint8_t> data(HEADER_SIZE + static_cast<size_t>(frame.size));
     int32_t size{0};

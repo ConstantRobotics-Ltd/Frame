@@ -1,10 +1,15 @@
 #include "Frame.h"
 #include <algorithm>
-#include <climits>
+#include <array>
+#include <cstddef>
 #include <cstdint>
-#include <cstring>
+#include <functional>
+#include <limits>
 #include <new>
 #include <string>
+#include <type_traits>
+#include <utility>
+#include <vector>
 #include "FrameVersion.h"
 
 
@@ -12,33 +17,55 @@
 namespace
 {
 /// Largest data size of a frame, bytes: the size is stored in int32_t.
-constexpr int32_t MAX_DATA_SIZE{INT_MAX};
+constexpr int32_t MAX_DATA_SIZE{std::numeric_limits<int32_t>::max()};
 /// Result of the calculation of a data size which is not valid.
 constexpr int64_t NOT_VALID_SIZE{-1};
+
+/// Number of bits in a byte.
+constexpr uint32_t BITS_IN_BYTE{8U};
+/// Bits of one byte in a 32-bit value.
+constexpr uint32_t BYTE_MASK{0xFFU};
+/// Number of bytes which are compared before the result is checked.
+constexpr size_t COMPARE_BLOCK_SIZE{1024U};
 
 /// First byte of the serialized data: the major version of the format. The
 /// version of the format is not the version of the library: it changes only
 /// if the layout of the serialized data changes.
-constexpr uint8_t FORMAT_MAJOR_VERSION{5U};
+constexpr uint32_t FORMAT_MAJOR_VERSION{5U};
 /// Second byte of the serialized data: the minor version of the format.
-constexpr uint8_t FORMAT_MINOR_VERSION{0U};
+constexpr uint32_t FORMAT_MINOR_VERSION{0U};
+/// Position of the major version of the format in the serialized data.
+constexpr size_t MAJOR_POS{0U};
+/// Position of the minor version of the format in the serialized data.
+constexpr size_t MINOR_POS{1U};
 /// Position of the width in the serialized data.
-constexpr int32_t WIDTH_POS{2};
+constexpr size_t WIDTH_POS{2U};
 /// Position of the height in the serialized data.
-constexpr int32_t HEIGHT_POS{6};
+constexpr size_t HEIGHT_POS{6U};
 /// Position of the FOURCC code in the serialized data.
-constexpr int32_t FOURCC_POS{10};
+constexpr size_t FOURCC_POS{10U};
 /// Position of the data size in the serialized data.
-constexpr int32_t SIZE_POS{14};
+constexpr size_t SIZE_POS{14U};
 /// Position of the frame ID in the serialized data.
-constexpr int32_t FRAME_ID_POS{18};
+constexpr size_t FRAME_ID_POS{18U};
 /// Position of the source ID in the serialized data.
-constexpr int32_t SOURCE_ID_POS{22};
-/// Size of the header of the serialized data, bytes: the data of the frame
-/// follows it.
+constexpr size_t SOURCE_ID_POS{22U};
+/// Position of the data of the frame in the serialized data.
+constexpr size_t DATA_POS{26U};
+/// Size of the header of the serialized data, bytes.
 constexpr int32_t HEADER_SIZE{26};
-/// Size of a number in the serialized data, bytes.
-constexpr size_t NUMBER_SIZE{sizeof(int32_t)};
+
+/// Number of the pixel formats.
+constexpr size_t FORMATS_NUMBER{13U};
+/// All pixel formats.
+constexpr std::array<rapidpixel::Fourcc, FORMATS_NUMBER> FORMATS{
+    {rapidpixel::Fourcc::RGB24, rapidpixel::Fourcc::BGR24,
+     rapidpixel::Fourcc::YUYV, rapidpixel::Fourcc::UYVY,
+     rapidpixel::Fourcc::GRAY, rapidpixel::Fourcc::YUV24,
+     rapidpixel::Fourcc::NV12, rapidpixel::Fourcc::NV21,
+     rapidpixel::Fourcc::YU12, rapidpixel::Fourcc::YV12,
+     rapidpixel::Fourcc::JPEG, rapidpixel::Fourcc::H264,
+     rapidpixel::Fourcc::HEVC}};
 
 
 
@@ -100,6 +127,160 @@ constexpr size_t NUMBER_SIZE{sizeof(int32_t)};
 
     return (dataSize > MAX_DATA_SIZE) ? NOT_VALID_SIZE : dataSize;
 }
+
+
+
+/// Find the pixel format with the FOURCC code. Returns false if the code is
+/// unknown.
+[[nodiscard]] bool findFormat(
+        int32_t code, rapidpixel::Fourcc& fourcc) noexcept
+{
+    for (const rapidpixel::Fourcc format : FORMATS)
+    {
+        if (static_cast<int32_t>(format) == code)
+        {
+            fourcc = format;
+            return true;
+        }
+    }
+    return false;
+}
+
+
+
+/// Copy the bytes of a value into a value of another type of the same size:
+/// the conversion between a signed number and its bits. It is the only
+/// function of the library with reinterpret_cast: a pointer to std::byte may
+/// point to the bytes of any object.
+template <class To, class From>
+[[nodiscard]] To bitCast(const From& value) noexcept
+{
+    static_assert(sizeof(To) == sizeof(From), "sizes must be equal");
+    static_assert(std::is_trivially_copyable_v<From>,
+                  "source type must be trivially copyable");
+    static_assert(std::is_trivially_copyable_v<To>,
+                  "result type must be trivially copyable");
+    To result{};
+    const std::byte* const source{reinterpret_cast<const std::byte*>(&value)};
+    std::byte* const target{reinterpret_cast<std::byte*>(&result)};
+    static_cast<void>(std::copy_n(source, sizeof(To), target));
+    return result;
+}
+
+
+
+/// Get a byte of the data as a 32-bit value. The position must be inside the
+/// data.
+[[nodiscard]] uint32_t loadByte(const uint8_t* data, size_t pos) noexcept
+{
+    return static_cast<uint32_t>(data[pos]);
+}
+
+
+
+/// Get a number stored in the data as 4 bytes, the least significant byte
+/// first. The 4 bytes from the position must be inside the data.
+[[nodiscard]] int32_t loadNumber(const uint8_t* data, size_t pos) noexcept
+{
+    const uint32_t bits{
+        loadByte(data, pos) |
+        (loadByte(data, pos + 1U) << BITS_IN_BYTE) |
+        (loadByte(data, pos + 2U) << (2U * BITS_IN_BYTE)) |
+        (loadByte(data, pos + 3U) << (3U * BITS_IN_BYTE))};
+    return bitCast<int32_t>(bits);
+}
+
+
+
+/// Store the least significant byte of a 32-bit value in the data. The
+/// position must be inside the data.
+void storeByte(uint8_t* data, size_t pos, uint32_t value) noexcept
+{
+    data[pos] = static_cast<uint8_t>(value & BYTE_MASK);
+}
+
+
+
+/// Store a number in the data as 4 bytes, the least significant byte first.
+/// The 4 bytes from the position must be inside the data.
+void storeNumber(uint8_t* data, size_t pos, int32_t number) noexcept
+{
+    const uint32_t bits{bitCast<uint32_t>(number)};
+    storeByte(data, pos, bits);
+    storeByte(data, pos + 1U, bits >> BITS_IN_BYTE);
+    storeByte(data, pos + 2U, bits >> (2U * BITS_IN_BYTE));
+    storeByte(data, pos + 3U, bits >> (3U * BITS_IN_BYTE));
+}
+
+
+
+/// Copy bytes between two buffers which can overlap. Both buffers must have
+/// the bytes.
+void moveBytes(const uint8_t* source, size_t size, uint8_t* target) noexcept
+{
+    // The bytes are copied from the last one if the target starts inside of
+    // the source: a copy from the first byte would change bytes of the source
+    // which are not copied yet. std::less gives an order of all pointers, also
+    // of pointers to different buffers.
+    const std::less<const uint8_t*> isBefore{};
+    const bool isTargetInside{
+        (size > 0U) && isBefore(source, target) &&
+        (!isBefore(&source[size - 1U], target))};
+    if (isTargetInside)
+    {
+        for (size_t i{size}; i > 0U; --i)
+        {
+            target[i - 1U] = source[i - 1U];
+        }
+    }
+    else
+    {
+        static_cast<void>(std::copy_n(source, size, target));
+    }
+}
+
+
+
+/// Check if the bytes of two buffers are equal. Both buffers must have the
+/// bytes.
+[[nodiscard]] bool areBytesEqual(
+        const uint8_t* first, const uint8_t* second, size_t size) noexcept
+{
+    // The differences of a block are collected without a condition: the
+    // compiler makes a loop of it which works with many bytes at once.
+    for (size_t pos{0U}; pos < size; pos += COMPARE_BLOCK_SIZE)
+    {
+        const size_t blockEnd{pos + std::min(COMPARE_BLOCK_SIZE, size - pos)};
+        uint8_t difference{0U};
+        for (size_t i{pos}; i < blockEnd; ++i)
+        {
+            const uint32_t bits{loadByte(first, i) ^ loadByte(second, i)};
+            difference = static_cast<uint8_t>(
+                    static_cast<uint32_t>(difference) | bits);
+        }
+        if (difference != 0U)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+
+
+/// Make memory with a copy of the data. The bytes behind the data are 0. The
+/// memory must not be smaller than the data. The pointer to the data is not
+/// used if its size is 0.
+[[nodiscard]] std::vector<uint8_t> makeMemory(
+        size_t memorySize, const uint8_t* data, size_t dataSize)
+{
+    std::vector<uint8_t> memory(memorySize);
+    if (dataSize > 0U)
+    {
+        static_cast<void>(std::copy_n(data, dataSize, memory.begin()));
+    }
+    return memory;
+}
 }
 
 
@@ -120,42 +301,28 @@ rapidpixel::Frame::Frame(
     {
         return;
     }
-    size = static_cast<int32_t>(memorySize);
 
-    // The data of the user is copied if it fits in the memory, the rest of the
-    // memory is filled with zeros.
+    // The data of the user is copied if it fits in the memory: its size is
+    // the data size of the frame.
     const bool isDataCopied{(frameData != nullptr) && (dataSize >= 0) &&
-                            (dataSize <= size)};
-    const int32_t copySize{isDataCopied ? dataSize : 0};
-    if (size > 0)
-    {
-        data = new uint8_t[static_cast<size_t>(size)];
-        m_isAllocated = true;
-        if (copySize > 0)
-        {
-            memcpy(data, frameData, static_cast<size_t>(copySize));
-        }
-        memset(data + copySize, 0, static_cast<size_t>(size - copySize));
-    }
+                            (dataSize <= memorySize)};
+    const size_t copySize{
+        isDataCopied ? static_cast<size_t>(dataSize) : size_t{0U}};
+    m_memory = makeMemory(static_cast<size_t>(memorySize), frameData, copySize);
 
-    // The size of the data of the user is the data size of the frame.
-    if (isDataCopied)
-    {
-        size = dataSize;
-    }
     width = newWidth;
     height = newHeight;
     fourcc = pixelFormat;
+    // The size of the memory fits in int32_t: calculateDataSize(...) checks it.
+    size = isDataCopied ? dataSize : static_cast<int32_t>(memorySize);
+    data = m_memory.empty() ? nullptr : m_memory.data();
 }
 
 
 
 rapidpixel::Frame::~Frame()
 {
-    if (m_isAllocated)
-    {
-        delete[] data;
-    }
+    release();
 }
 
 
@@ -170,61 +337,10 @@ rapidpixel::Frame::Frame(Frame& src)
 
 rapidpixel::Frame& rapidpixel::Frame::operator=(const Frame& src) &
 {
-    if (this == &src)
+    if (this != &src)
     {
-        return *this;
+        copyFrame(src, src.data);
     }
-
-    const int32_t srcSize{std::max(src.size, 0)};
-    const int32_t copySize{(src.data != nullptr) ? srcSize : 0};
-
-    // The data size of this frame is the number of the bytes of its memory
-    // which can be used.
-    const bool isMemoryUsed{
-        (data != nullptr) && (width == src.width) && (height == src.height) &&
-        (fourcc == src.fourcc) && (srcSize <= size)};
-    if (isMemoryUsed)
-    {
-        // The source can be a part of the memory.
-        if ((copySize > 0) && (data != src.data))
-        {
-            memmove(data, src.data, static_cast<size_t>(copySize));
-        }
-    }
-    else
-    {
-        // The memory is not smaller than the data: the data size can be larger
-        // than the size of the pixel format. The new memory is filled before
-        // the old one is released: the source can be a part of the old memory,
-        // and this frame is not changed if the allocation fails.
-        const int64_t memorySize{std::max<int64_t>(
-                calculateDataSize(src.fourcc, src.width, src.height),
-                srcSize)};
-        uint8_t* newData{nullptr};
-        if (memorySize > 0)
-        {
-            newData = new uint8_t[static_cast<size_t>(memorySize)];
-            if (copySize > 0)
-            {
-                memcpy(newData, src.data, static_cast<size_t>(copySize));
-            }
-            memset(newData + copySize, 0,
-                   static_cast<size_t>(memorySize - copySize));
-        }
-        if (m_isAllocated)
-        {
-            delete[] data;
-        }
-        data = newData;
-        m_isAllocated = (newData != nullptr);
-        width = src.width;
-        height = src.height;
-        fourcc = src.fourcc;
-    }
-
-    size = srcSize;
-    frameId = src.frameId;
-    sourceId = src.sourceId;
     return *this;
 }
 
@@ -262,7 +378,7 @@ bool rapidpixel::Frame::operator==(Frame& src)
         return false;
     }
 
-    return memcmp(data, src.data, static_cast<size_t>(size)) == 0;
+    return areBytesEqual(data, src.data, static_cast<size_t>(size));
 }
 
 
@@ -285,11 +401,7 @@ void rapidpixel::Frame::cloneTo(Frame& dst)
     // output frame, the output frame stays the owner of the data.
     if (dst.data != data)
     {
-        if (dst.m_isAllocated)
-        {
-            delete[] dst.data;
-        }
-        dst.m_isAllocated = false;
+        dst.release();
     }
 
     dst.width = width;
@@ -305,11 +417,8 @@ void rapidpixel::Frame::cloneTo(Frame& dst)
 
 void rapidpixel::Frame::release() noexcept
 {
-    if (m_isAllocated)
-    {
-        delete[] data;
-        m_isAllocated = false;
-    }
+    // The memory is released when the old vector is destroyed.
+    m_memory = std::vector<uint8_t>{};
     data = nullptr;
     width = 0;
     height = 0;
@@ -333,18 +442,18 @@ void rapidpixel::Frame::serialize(
         return;
     }
 
-    serializedData[0U] = FORMAT_MAJOR_VERSION;
-    serializedData[1U] = FORMAT_MINOR_VERSION;
-    memcpy(&serializedData[WIDTH_POS], &width, NUMBER_SIZE);
-    memcpy(&serializedData[HEIGHT_POS], &height, NUMBER_SIZE);
-    memcpy(&serializedData[FOURCC_POS], &fourcc, NUMBER_SIZE);
-    memcpy(&serializedData[SIZE_POS], &dataSize, NUMBER_SIZE);
-    memcpy(&serializedData[FRAME_ID_POS], &frameId, NUMBER_SIZE);
-    memcpy(&serializedData[SOURCE_ID_POS], &sourceId, NUMBER_SIZE);
+    storeByte(serializedData, MAJOR_POS, FORMAT_MAJOR_VERSION);
+    storeByte(serializedData, MINOR_POS, FORMAT_MINOR_VERSION);
+    storeNumber(serializedData, WIDTH_POS, width);
+    storeNumber(serializedData, HEIGHT_POS, height);
+    storeNumber(serializedData, FOURCC_POS, static_cast<int32_t>(fourcc));
+    storeNumber(serializedData, SIZE_POS, dataSize);
+    storeNumber(serializedData, FRAME_ID_POS, frameId);
+    storeNumber(serializedData, SOURCE_ID_POS, sourceId);
     if (dataSize > 0)
     {
-        memcpy(&serializedData[HEADER_SIZE], data,
-               static_cast<size_t>(dataSize));
+        static_cast<void>(std::copy_n(data, static_cast<size_t>(dataSize),
+                                      &serializedData[DATA_POS]));
     }
     serializedSize = HEADER_SIZE + dataSize;
 }
@@ -359,78 +468,100 @@ bool rapidpixel::Frame::deserialize(
     {
         return false;
     }
-    if ((serializedData[0U] != FORMAT_MAJOR_VERSION) ||
-        (serializedData[1U] != FORMAT_MINOR_VERSION))
+    if ((loadByte(serializedData, MAJOR_POS) != FORMAT_MAJOR_VERSION) ||
+        (loadByte(serializedData, MINOR_POS) != FORMAT_MINOR_VERSION))
     {
         return false;
     }
 
     // Read the attributes. The frame is changed after all of them are checked.
-    int32_t newWidth{0};
-    int32_t newHeight{0};
-    Fourcc newFourcc{Fourcc::YUV24};
-    int32_t newSize{0};
-    int32_t newFrameId{0};
-    int32_t newSourceId{0};
-    memcpy(&newWidth, &serializedData[WIDTH_POS], NUMBER_SIZE);
-    memcpy(&newHeight, &serializedData[HEIGHT_POS], NUMBER_SIZE);
-    memcpy(&newFourcc, &serializedData[FOURCC_POS], NUMBER_SIZE);
-    memcpy(&newSize, &serializedData[SIZE_POS], NUMBER_SIZE);
-    memcpy(&newFrameId, &serializedData[FRAME_ID_POS], NUMBER_SIZE);
-    memcpy(&newSourceId, &serializedData[SOURCE_ID_POS], NUMBER_SIZE);
-    const int64_t formatSize{
-        calculateDataSize(newFourcc, newWidth, newHeight)};
-    if ((formatSize < 0) || (newSize != (serializedSize - HEADER_SIZE)))
+    Frame header{};
+    header.width = loadNumber(serializedData, WIDTH_POS);
+    header.height = loadNumber(serializedData, HEIGHT_POS);
+    header.size = loadNumber(serializedData, SIZE_POS);
+    header.frameId = loadNumber(serializedData, FRAME_ID_POS);
+    header.sourceId = loadNumber(serializedData, SOURCE_ID_POS);
+    if (!findFormat(loadNumber(serializedData, FOURCC_POS), header.fourcc))
+    {
+        return false;
+    }
+    if (calculateDataSize(header.fourcc, header.width, header.height) < 0)
+    {
+        return false;
+    }
+    if (header.size != (serializedSize - HEADER_SIZE))
     {
         return false;
     }
 
-    // The serialized data can be a part of the memory of this frame.
-    const uint8_t* const frameData{&serializedData[HEADER_SIZE]};
+    // The buffer has no byte behind the header if the frame has no data.
+    const uint8_t* const frameData{
+        (header.size > 0) ? &serializedData[DATA_POS] : nullptr};
+    try
+    {
+        copyFrame(header, frameData);
+    }
+    catch (const std::bad_alloc&)
+    {
+        return false;
+    }
+    return true;
+}
+
+
+
+void rapidpixel::Frame::copyFrame(const Frame& src, const uint8_t* srcData)
+{
+    const int32_t srcSize{std::max(src.size, 0)};
+    const size_t copySize{
+        (srcData != nullptr) ? static_cast<size_t>(srcSize) : size_t{0U}};
+
+    // The data size of this frame is the number of the bytes of its memory
+    // which can be used.
     const bool isMemoryUsed{
-        (data != nullptr) && (width == newWidth) && (height == newHeight) &&
-        (fourcc == newFourcc) && (newSize <= size)};
+        (data != nullptr) && (width == src.width) && (height == src.height) &&
+        (fourcc == src.fourcc) && (srcSize <= size)};
     if (isMemoryUsed)
     {
-        if (newSize > 0)
+        // The source can be a part of the memory.
+        if ((copySize > 0U) && (data != srcData))
         {
-            memmove(data, frameData, static_cast<size_t>(newSize));
+            moveBytes(srcData, copySize, data);
         }
     }
     else
     {
-        // The new memory is filled before the old one is released. The frame
-        // is not changed if the allocation fails.
-        const int64_t memorySize{std::max<int64_t>(formatSize, newSize)};
-        uint8_t* newData{nullptr};
-        if (memorySize > 0)
+        // The memory is not smaller than the data: the data size can be larger
+        // than the size of the pixel format. The new memory is filled before
+        // the old one is released: the source can be a part of the old memory,
+        // and this frame is not changed if the allocation fails.
+        const int64_t minMemorySize{srcSize};
+        const int64_t memorySize{std::max(
+                calculateDataSize(src.fourcc, src.width, src.height),
+                minMemorySize)};
+        // A frame which owns its data gives its whole memory at once: this
+        // is faster, because makeMemory(...) fills the memory with zeros first.
+        const size_t newSize{static_cast<size_t>(memorySize)};
+        const bool isWholeMemoryCopied{
+            (srcData == src.m_memory.data()) &&
+            (copySize == newSize) && (src.m_memory.size() == newSize)};
+        std::vector<uint8_t> memory{};
+        if (isWholeMemoryCopied)
         {
-            newData = new (std::nothrow)
-                uint8_t[static_cast<size_t>(memorySize)];
-            if (newData == nullptr)
-            {
-                return false;
-            }
-            if (newSize > 0)
-            {
-                memcpy(newData, frameData, static_cast<size_t>(newSize));
-            }
-            memset(newData + newSize, 0,
-                   static_cast<size_t>(memorySize - newSize));
+            memory = src.m_memory;
         }
-        if (m_isAllocated)
+        else
         {
-            delete[] data;
+            memory = makeMemory(newSize, srcData, copySize);
         }
-        data = newData;
-        m_isAllocated = (newData != nullptr);
+        m_memory = std::move(memory);
+        data = m_memory.empty() ? nullptr : m_memory.data();
+        width = src.width;
+        height = src.height;
+        fourcc = src.fourcc;
     }
 
-    width = newWidth;
-    height = newHeight;
-    fourcc = newFourcc;
-    size = newSize;
-    frameId = newFrameId;
-    sourceId = newSourceId;
-    return true;
+    size = srcSize;
+    frameId = src.frameId;
+    sourceId = src.sourceId;
 }

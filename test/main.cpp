@@ -394,7 +394,8 @@ void printAttributes(const char* title, const Attributes& attributes)
 /// Serialize a frame into a buffer which has exactly the size that the
 /// documentation asks for: a write behind it is found by the sanitizers.
 /// Returns empty data if the method gives another size.
-[[nodiscard]] std::vector<uint8_t> serializeFrame(rapidpixel::Frame& frame)
+[[nodiscard]] std::vector<uint8_t> serializeFrame(
+        const rapidpixel::Frame& frame)
 {
     const int32_t expected{HEADER_SIZE + std::max(frame.size, 0)};
     std::vector<uint8_t> data(static_cast<size_t>(expected), FILL_BYTE);

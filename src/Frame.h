@@ -2,6 +2,7 @@
 #define RAPIDPIXEL_FRAME_H
 #include <cstdint>
 #include <string>
+#include <vector>
 
 
 
@@ -251,8 +252,18 @@ public:
 
 private:
 
-    /// Flag: the frame owns its data, the class allocated the memory.
-    bool m_isAllocated{false};
+    /**
+     * @brief Copy the attributes of a frame and data into this frame. See the
+     * assignment operator.
+     * @param src Frame with the attributes. It must be another object.
+     * @param srcData Data of the data size of src. If nullptr the memory of
+     * this frame is not changed, and new memory is filled with zeros.
+     */
+    void copyFrame(const Frame& src, const uint8_t* srcData);
+
+    /// Memory which the frame owns. It is empty if the frame does not own its
+    /// data.
+    std::vector<uint8_t> m_memory{};
 };
 }
 
