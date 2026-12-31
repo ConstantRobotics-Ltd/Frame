@@ -1,8 +1,8 @@
-![frame_logo](./static/frame_web_logo.png)
+![frame_web_logo](./static/frame_web_logo.png)
 
 
 
-# **Frame C++ class**
+# **Frame C++ library**
 
 **v5.1.2**
 
@@ -13,28 +13,33 @@
 - [Overview](#overview)
 - [Versions](#versions)
 - [Library files](#library-files)
-- [Supported pixel formats](#supported-pixel-formats)
 - [Frame class description](#frame-class-description)
   - [Frame class declaration](#frame-class-declaration)
-  - [Default constructor](#default-constructor)
   - [Constructor with parameters](#constructor-with-parameters)
-  - [Copy-constructor](#copy-constructor)
+  - [Copy constructor](#copy-constructor)
+  - [Copy operator](#copy-operator)
   - [getVersion method](#getversion-method)
-  - [Copy operator =](#copy-operator)
+  - [Compare operator equal](#compare-operator-equal)
+  - [Compare operator not equal](#compare-operator-not-equal)
   - [cloneTo method](#cloneto-method)
-  - [Compare operator ==](#compare-operator-equal)
-  - [Compare operator !=](#compare-operator-not-equal)
   - [release method](#release-method)
   - [serialize method](#serialize-method)
   - [deserialize method](#deserialize-method)
-  - [Frame class public members](#frame-class-public-members)
+- [Data structures](#data-structures)
+  - [Fourcc enum](#fourcc-enum)
+  - [MAKE_FOURCC_CODE macro](#make_fourcc_code-macro)
 - [Build and connect to your project](#build-and-connect-to-your-project)
+  - [Build stand alone](#build-stand-alone)
+  - [CMake options](#cmake-options)
+  - [Connect to your project](#connect-to-your-project)
+- [Portability](#portability)
+- [Example](#example)
 
 
 
 # Overview
 
-The **Frame** class describes a video frame; the other libraries of the SDK use it as their frame type. Main file **Frame.h** contains declaration of **Frame** class and **Fourcc** enum which describes pixel formats supported by **Frame** class. The library doesn't have any third party dependencies. It uses C++17 standard.
+The **Frame** library describes one video frame. The **Frame** class holds the attributes of a frame (width, height, pixel format, data size, the ID of the frame and the ID of the video source) and a pointer to its data. The class allocates the memory for the pixel format, copies, clones and compares frames, writes a frame into a buffer and reads it from a buffer, for example to send it to another program. The **Fourcc** enum lists the pixel formats. The other libraries of the RapidPixel SDK exchange video frames with this class. The library uses the C++17 standard and has no dependencies. It is built with CMake for Linux (GCC and Clang) and for Windows (MSVC) and needs no other software in the operating system.
 
 **Frame** is general-purpose software: it is not tied to any sector or application, and the developer of a program decides what the program does with it.
 
@@ -68,284 +73,321 @@ The **Frame** class describes a video frame; the other libraries of the SDK use 
 
 # Library files
 
-The library supplied by source code only. The user would be given a set of files in the form of a CMake project (repository). The repository structure is shown below:
+The library is a CMake project. The files of the repository:
 
 ```xml
-CMakeLists.txt --------- Main CMake file of the library.
-src -------------------- Folder with library source code.
-    CMakeLists.txt ----- CMake file of the library.
-    Frame.h ------------ Main library header file.
-    FrameVersion.h ----- Header file with library version.
-    FrameVersion.h.in -- CMake service file to generate version header.
-    Frame.cpp ---------- C++ implementation file.
-test ------------------- Folder with test application.
-    CMakeLists.txt ----- CMake file of test application.
-    main.cpp ----------- Source C++ file of test application.
+CMakeLists.txt ----------------- Main CMake file of the repository.
+README.md ---------------------- Documentation of the library.
+.clang-tidy -------------------- Configuration of the static analysis.
+.gitignore --------------------- List of files which are not stored in the repository.
+src ---------------------------- Source code of the library.
+    CMakeLists.txt ------------- CMake file of the library.
+    Frame.h -------------------- Header file with the declaration of the class.
+    Frame.cpp ------------------ Source code file of the library.
+    FrameVersion.h ------------- Header file with the version of the library.
+    FrameVersion.h.in ---------- File for CMake to generate the version header file.
+test --------------------------- Test application.
+    CMakeLists.txt ------------- CMake file of the test application.
+    main.cpp ------------------- Source code file of the test application.
+    fuzz ----------------------- Fuzz targets.
+        CMakeLists.txt --------- CMake file of the fuzz targets.
+        FuzzDeserialize.cpp ---- Fuzz target of the deserialize(...) method.
+example ------------------------ The simplest example of the library usage.
+    CMakeLists.txt ------------- CMake file of the example.
+    main.cpp ------------------- Source code file of the example.
+static ------------------------- Images of the documentation.
+    frame_web_logo.png --------- Image at the beginning of this document.
+    bgr_pixel_format.png ------- Layout of the bytes: BGR24.
+    gray_pixel_format.png ------ Layout of the bytes: GRAY.
+    nv12_pixel_format.png ------ Layout of the bytes: NV12.
+    nv21_pixel_format.png ------ Layout of the bytes: NV21.
+    rgb_pixel_format.png ------- Layout of the bytes: RGB24.
+    uyvy_pixel_format.png ------ Layout of the bytes: UYVY.
+    yu12_pixel_format.png ------ Layout of the bytes: YU12.
+    yuv3_pixel_format.png ------ Layout of the bytes: YUV24.
+    yuyv_pixel_format.png ------ Layout of the bytes: YUYV.
+    yv12_pixel_format.png ------ Layout of the bytes: YV12.
 ```
-
-
-
-# Supported pixel formats
-
-The **Frame.h** file contains **Fourcc** enum which defines supported pixel formats. **Fourcc** enum declaration:
-
-```cpp
-/// Macro to make FOURCC code.
-#define MAKE_FOURCC_CODE(a,b,c,d) (static_cast<uint32_t>(((d)<<24)|((c)<<16)|((b)<<8)|(a)))
-
-/**
- * @brief FOURCC codes enum.
- */
-enum class Fourcc
-{
-    /// RGB 24bit pixel format.
-    /// https://docs.kernel.org/userspace-api/media/v4l/pixfmt-rgb.html#v4l2-pix-fmt-rgb24
-    RGB24 = MAKE_FOURCC_CODE('R', 'G', 'B', '3'),
-    /// BGR 24bit pixel format.
-    /// https://docs.kernel.org/userspace-api/media/v4l/pixfmt-rgb.html#v4l2-pix-fmt-bgr24
-    BGR24 = MAKE_FOURCC_CODE('B', 'G', 'R', '3'),
-    /// YUYV 16bits per pixel format.
-    /// https://docs.kernel.org/userspace-api/media/v4l/pixfmt-packed-yuv.html#v4l2-pix-fmt-yuyv
-    YUYV  = MAKE_FOURCC_CODE('Y', 'U', 'Y', 'V'),
-    /// UYVY 16bits per pixel format.
-    /// https://docs.kernel.org/userspace-api/media/v4l/pixfmt-packed-yuv.html#v4l2-pix-fmt-vyuy
-    UYVY  = MAKE_FOURCC_CODE('U', 'Y', 'V', 'Y'),
-    /// Grayscale 8bit.
-    /// https://docs.kernel.org/userspace-api/media/v4l/pixfmt-yuv-luma.html#v4l2-pix-fmt-grey
-    GRAY  = MAKE_FOURCC_CODE('G', 'R', 'A', 'Y'),
-    /// YUV 24bit per pixel format.
-    /// https://docs.kernel.org/userspace-api/media/v4l/pixfmt-packed-yuv.html#v4l2-pix-fmt-yuv24
-    YUV24  = MAKE_FOURCC_CODE('Y', 'U', 'V', '3'),
-    /// NV12 pixel format.
-    /// https://docs.kernel.org/userspace-api/media/v4l/pixfmt-yuv-planar.html#v4l2-pix-fmt-nv12
-    NV12  = MAKE_FOURCC_CODE('N', 'V', '1', '2'),
-    /// NV21 pixel format.
-    /// https://docs.kernel.org/userspace-api/media/v4l/pixfmt-yuv-planar.html#v4l2-pix-fmt-nv21
-    NV21  = MAKE_FOURCC_CODE('N', 'V', '2', '1'),
-    /// YU12 (YUV420) - Planar pixel format.
-    /// https://docs.kernel.org/userspace-api/media/v4l/pixfmt-yuv-planar.html#v4l2-pix-fmt-yuv420
-    YU12 = MAKE_FOURCC_CODE('Y', 'U', '1', '2'),
-    /// YV12 (YVU420) - Planar pixel format.
-    /// https://docs.kernel.org/userspace-api/media/v4l/pixfmt-yuv-planar.html#v4l2-pix-fmt-yuv420
-    YV12 = MAKE_FOURCC_CODE('Y', 'V', '1', '2'),
-    /// JPEG compressed format.
-    /// https://docs.kernel.org/userspace-api/media/v4l/pixfmt-compressed.html#v4l2-pix-fmt-jpeg
-    JPEG  = MAKE_FOURCC_CODE('J', 'P', 'E', 'G'),
-    /// H264 compressed format.
-    /// https://docs.kernel.org/userspace-api/media/v4l/pixfmt-compressed.html#v4l2-pix-fmt-h264
-    H264  = MAKE_FOURCC_CODE('H', '2', '6', '4'),
-    /// HEVC compressed format.
-    /// https://docs.kernel.org/userspace-api/media/v4l/pixfmt-compressed.html#v4l2-pix-fmt-hevc
-    HEVC  = MAKE_FOURCC_CODE('H', 'E', 'V', 'C')
-};
-```
-
-**Table 2** - Bytes layout of supported pixel formats. Example of 4x4 pixels image.
-
-| ![rgb](./static/rgb_pixel_format.png)RGB24      | ![bgr](./static/bgr_pixel_format.png)BGR24      |
-| ---------------------------------------------- | ---------------------------------------------- |
-| ![yuv](./static/yuv3_pixel_format.png)**YUV24** | ![gray](./static/gray_pixel_format.png)**GRAY** |
-| ![yuyv](./static/yuyv_pixel_format.png)**YUYV** | ![uyvy](./static/uyvy_pixel_format.png)**UYVY** |
-| ![nv12](./static/nv12_pixel_format.png)**NV12** | ![nv21](./static/nv21_pixel_format.png)**NV21** |
-| ![yu12](./static/yu12_pixel_format.png)**YU12** | ![yv12](./static/yv12_pixel_format.png)**YV12** |
 
 
 
 # Frame class description
 
-**Memory ownership.** A frame owns the memory that the class allocated (constructor with parameters, copy-constructor, copy operator and **deserialize(...)**) and releases it in **release()** and in the destructor. A clone (**cloneTo(...)**) and a frame whose **data** pointer was set by the user do not own the data: the data must stay valid as long as the frame uses it. Do not assign the **data** pointer of a frame that owns memory (call **release()** first), otherwise the memory leaks.
-
-**Memory size.** When the class allocates memory, it allocates max(**size**, pixel format size) bytes for the width, height and pixel format of the frame and fills the memory behind the copied data with zeros. The pixel format size is width x height x 3 (RGB24, BGR24, YUV24), width x (height + height / 2) (NV12, NV21, YU12, YV12), width x height x 2 (YUYV, UYVY), width x height (GRAY) or width x height x 4 (JPEG, H264, HEVC: maximum size of compressed data). Frames whose data size does not fit in an **int** are not supported (the constructor creates an empty frame, **deserialize(...)** returns FALSE). The **size** field is the number of valid bytes of the data.
-
 
 
 ## Frame class declaration
 
-**Frame.h** file contains **Frame** class declaration. Frame class declaration:
+The **Frame** class is declared in the **Frame.h** file in the namespace **rapidpixel**. The class is not thread-safe: an object must not be accessed from several threads at the same time without external synchronization. This includes the data which several frames use (clones). The methods do not wait.
+
+**Owner of the data.** A frame owns the memory which the class allocated: the constructor with parameters, the copy constructor, the operator **=** and the [deserialize(...)](#deserialize-method) method allocate memory. The memory is released by the [release()](#release-method) method and by the destructor. A clone (see the [cloneTo(...)](#cloneto-method) method) and a frame whose **data** pointer was set by the program do not own their data: the data must stay valid as long as the frame uses it. The **data** pointer of a frame which owns memory must not be replaced: the [release()](#release-method) method is called first.
+
+**Size of the memory.** The class allocates max(**size**, size of the pixel format) bytes. The bytes behind the copied data are 0. The size of the pixel format is width * height * 3 (RGB24, BGR24, YUV24), width * (height + height / 2) (NV12, NV21, YU12, YV12), width * height * 2 (YUYV, UYVY), width * height (GRAY) or width * height * 4 (JPEG, H264, HEVC: the largest size of the compressed data). A frame whose data size does not fit in **int32_t** is not supported.
+
+Class declaration:
 
 ```cpp
-namespace rapidpixel
-{
 class Frame
 {
 public:
 
-    /// Get string of current class version.
-    static std::string getVersion();
+    /// Default constructor.
+    Frame() = default;
 
-    /// Default class constructor.
-    Frame();
+    /// Constructor with parameters.
+    Frame(int32_t frameWidth, int32_t frameHeight, Fourcc pixelFormat,
+          int32_t dataSize = 0, uint8_t* frameData = nullptr);
 
-    /// Class constructor with parameters.
-    Frame(int width, int height, Fourcc fourcc, int size = 0, uint8_t* data = nullptr);
-
-    /// Copy class constructor.
-    Frame(Frame& src);
-
-    /// Class destructor.
+    /// Destructor.
     ~Frame();
 
-    /// Operator "=". Operator makes full copy of data.
-    Frame& operator= (const Frame& src);
+    /// Copy constructor.
+    Frame(Frame& src);
 
-    /// Operator "!=". Operator to compare two frame objects.
-    bool operator!= (Frame& src);
+    /// Assignment operator: copies the attributes and the data.
+    Frame& operator=(const Frame& src) &;
 
-    /// Operator "==". Operator to compare two frame objects.
-    bool operator== (Frame& src);
+    /// Get the version of the library.
+    [[nodiscard]] static std::string getVersion();
 
-    /// Clone data. Method copies frame and copy just pointer to data.
+    /// Check if two frames are equal.
+    bool operator==(Frame& src);
+
+    /// Check if two frames are different.
+    bool operator!=(Frame& src);
+
+    /// Make a clone: the attributes and the pointer to the data are copied, the
+    /// data is not copied.
     void cloneTo(Frame& dst);
 
-    /// Release frame memory.
-    void release();
+    /// Release the memory and make the frame empty.
+    void release() noexcept;
 
-    /// Serialize frame data.
-    void serialize(uint8_t* data, int& size);
+    /// Serialize the frame.
+    void serialize(uint8_t* serializedData, int32_t& serializedSize) const;
 
-    /// Deserialize data to frame object.
-    bool deserialize(uint8_t* data, int size);
+    /// Deserialize a frame which serialize(...) wrote.
+    [[nodiscard]] bool deserialize(uint8_t* serializedData,
+                                   int32_t serializedSize);
 
-    /// Frame width (pixels).
-    int width{0};
-    /// Frame height (pixels).
-    int height{0};
-    /// FOURCC code of data format.
+    /// Width of the frame, pixels.
+    int32_t width{0};
+    /// Height of the frame, pixels.
+    int32_t height{0};
+    /// Pixel format of the data.
     Fourcc fourcc{Fourcc::YUV24};
-    /// Frame data size (bytes).
-    int size{0};
-    /// ID of frame.
-    int frameId{0};
-    /// ID of video source.
-    int sourceId{0};
-    /// Pointer to frame data.
+    /// Data size: number of the valid bytes of the data.
+    int32_t size{0};
+    /// ID of the frame. The user sets it.
+    int32_t frameId{0};
+    /// ID of the video source. The user sets it.
+    int32_t sourceId{0};
+    /// Pointer to the data of the frame. It is nullptr if the frame is empty.
     uint8_t* data{nullptr};
 };
-}
 ```
 
+**Table 2** - Fields of the **Frame** class.
 
+| Field    | Type     | Description                                                  |
+| -------- | -------- | ------------------------------------------------------------ |
+| width    | int32_t  | Width of the frame, pixels. Default value: 0.                |
+| height   | int32_t  | Height of the frame, pixels. Default value: 0.               |
+| fourcc   | Fourcc   | Pixel format of the data according to [Fourcc](#fourcc-enum) enum. Default value: YUV24. |
+| size     | int32_t  | Data size: number of the valid bytes of the data. Default value: 0. |
+| frameId  | int32_t  | ID of the frame. The program sets it. Default value: 0.      |
+| sourceId | int32_t  | ID of the video source. The program sets it. Default value: 0. |
+| data     | uint8_t* | Pointer to the data of the frame. It is nullptr if the frame is empty. Default value: nullptr. |
 
-## Default constructor
-
-Default Frame class constructor does nothing. It doesn't allocate memory. Constructor declaration:
+A program which has the data of a frame in memory of its own can set the fields by itself. The frame does not own the data in this case. Example:
 
 ```cpp
-Frame();
+constexpr int32_t WIDTH{640};
+constexpr int32_t HEIGHT{480};
+std::vector<uint8_t> pixels(static_cast<size_t>(WIDTH * HEIGHT));
+rapidpixel::Frame frame{};
+frame.width = WIDTH;
+frame.height = HEIGHT;
+frame.fourcc = rapidpixel::Fourcc::GRAY;
+frame.size = WIDTH * HEIGHT;
+frame.data = pixels.data();
 ```
 
 
 
 ## Constructor with parameters
 
-Constructor with parameters allocates memory and initializes Frame attributes (size, pixels format etc.). By default allocated memory filled by 0 but if user provides pointer to frame data it will be copied to internal frame buffer. Constructor declaration:
+The constructor allocates the memory for the width, the height and the pixel format and fills it with zeros. If data is given it is copied to the beginning of the memory. The frame is empty (it has no data, and its width, height and data size are 0) if the parameters are not valid: an unknown pixel format, a negative width or height, or a data size which does not fit in **int32_t**. A frame with the width or the height 0 is empty too. The constructor throws **std::bad_alloc** if the memory cannot be allocated. Constructor declaration:
 
 ```cpp
-Frame(int width, int height, Fourcc fourcc, int size = 0, uint8_t* data = nullptr);
+Frame(int32_t frameWidth, int32_t frameHeight, Fourcc pixelFormat,
+      int32_t dataSize = 0, uint8_t* frameData = nullptr);
 ```
 
-| Parameter | Description                                                  |
-| --------- | ------------------------------------------------------------ |
-| width     | Frame width. Must be > 0.                                    |
-| height    | Frame height. Must be > 0.                                   |
-| fourcc    | Pixel format according to [Fourcc](#supported-pixel-formats) enum. |
-| size      | Optional parameter. Size of external frame data. If user wants to initialize frame data from another buffer it can be done by initializing parameter **size** and **data**. |
-| data      | Optional parameter. Pointer to external frame data to be copied. The data is copied only if **size** is not negative and not larger than the data size of the pixel format, otherwise the data is not copied and the frame is filled with zeros. |
+| Parameter   | Description                                                  |
+| ----------- | ------------------------------------------------------------ |
+| frameWidth  | Width of the frame, pixels.                                  |
+| frameHeight | Height of the frame, pixels.                                 |
+| pixelFormat | Pixel format of the data according to [Fourcc](#fourcc-enum) enum. |
+| dataSize    | Size of the data to copy, bytes. The data is not copied if the size is negative or larger than the memory of the frame. |
+| frameData   | Pointer to the data to copy. If nullptr nothing is copied, and the data size of the frame is the size of the pixel format. If the data is copied, **dataSize** is the data size of the frame. The pointer is used only during the call. |
 
-Example of frame initialization:
-
-```cpp
-// Frame filled by 0.
-rapidpixel::Frame image1(640, 480, rapidpixel::Fourcc::RGB24);
-
-// Copy.
-rapidpixel::Frame image2 = rapidpixel::Frame(640, 480, rapidpixel::Fourcc::YUV24);
-
-// Init by external data. Data will be copied.
-rapidpixel::Frame image3(640, 480, rapidpixel::Fourcc::BGR24, 921600, externalDataBuffer);
-
-// Init frame attributes manually.
-Frame image4;
-image4.data = externalDataBuffer;
-image4.width = 640;
-image4.height = 480;
-image4.size = image4.width * image4.height * 3;
-image4.fourcc = rapidpixel::Fourcc::BGR24;
-
-// Dynamic allocation.
-rapidpixel::Frame* image5 = new rapidpixel::Frame(640, 480, rapidpixel::Fourcc::YUV24);
-```
-
-
-
-## Copy-constructor
-
-Copy constructor copy frame data from other Frame class instance. Constructor declaration:
+Example:
 
 ```cpp
-Frame(Frame& src);
-```
+constexpr int32_t WIDTH{640};
+constexpr int32_t HEIGHT{480};
 
-Example of frame initialization:
+// All bytes of the frame are 0.
+const rapidpixel::Frame black{WIDTH, HEIGHT, rapidpixel::Fourcc::RGB24};
+std::cout << "Data size: " << black.size << " bytes" << std::endl;
 
-```cpp
-// Frame filled by 0.
-rapidpixel::Frame image1(640, 480, rapidpixel::Fourcc::RGB24);
-
-// Copy-constructor.
-rapidpixel::Frame image2(image1);
-
-// Copy-constructor.
-rapidpixel::Frame image3 = rapidpixel::Frame(image1);
-```
-
-
-
-## getVersion method
-
-The **getVersion()** method returns string of current version of **Frame** class. Method declaration:
-
-```cpp
-static std::string getVersion();
-```
-
-Method can be used without **Frame** class instance. Example:
-
-```cpp
-std::cout << "Frame class version: " << rapidpixel::Frame::getVersion() << std::endl;
+// The data of the program is copied into the memory of the frame.
+std::vector<uint8_t> pixels(static_cast<size_t>(WIDTH * HEIGHT));
+const rapidpixel::Frame gray{WIDTH, HEIGHT, rapidpixel::Fourcc::GRAY,
+                             static_cast<int32_t>(pixels.size()),
+                             pixels.data()};
+std::cout << "Data size: " << gray.size << " bytes" << std::endl;
 ```
 
 Console output:
 
 ```bash
-Frame class version: 5.1.2
+Data size: 921600 bytes
+Data size: 307200 bytes
+```
+
+
+
+## Copy constructor
+
+The constructor makes a frame which has memory of its own with a copy of the data of another frame. The constructor takes a frame which is not constant: a constant frame is copied with the operator [=](#copy-operator). The constructor throws **std::bad_alloc** if the memory cannot be allocated. Constructor declaration:
+
+```cpp
+Frame(Frame& src);
+```
+
+| Parameter | Description                                                  |
+| --------- | ------------------------------------------------------------ |
+| src       | Frame to copy.                                               |
+
+Example:
+
+```cpp
+constexpr int32_t WIDTH{640};
+constexpr int32_t HEIGHT{480};
+rapidpixel::Frame frame{WIDTH, HEIGHT, rapidpixel::Fourcc::RGB24};
+const rapidpixel::Frame copy{frame};
 ```
 
 
 
 ## Copy operator
 
-Copy operator **"="** intended to full copy of frame data. Operator copies frame data and frame attributes. If the destination frame has memory, the same dimensions and pixel format as the source and its data size is not smaller than the data size of the source, the data is copied into the existing memory (also if the destination does not own the memory, for example a clone: the data of the original frame changes then), otherwise new memory is allocated. The data of the source can be a part of the memory of the destination. If the memory can not be allocated the operator throws `std::bad_alloc` and the destination frame is not changed. Operator declaration:
+The operator **=** copies the attributes and the data of a frame. If this frame has data, the same width, height and pixel format as the source, and its data size is not smaller than the data size of the source, the data is copied into the memory which this frame uses. This applies also to a frame which does not own the memory: if this frame is a clone, the data of the original frame changes. Otherwise new memory is allocated. The data of the source can be a part of the memory of this frame. The operator throws **std::bad_alloc** if the memory cannot be allocated: this frame is not changed in this case. Operator declaration:
 
 ```cpp
-Frame& operator= (const Frame& src);
+Frame& operator=(const Frame& src) &;
 ```
+
+| Parameter | Description                                                  |
+| --------- | ------------------------------------------------------------ |
+| src       | Frame to copy.                                               |
+
+**Returns:** reference to this frame.
 
 Example:
 
 ```cpp
-// Frame filled by 0.
-rapidpixel::Frame image1(640, 480, rapidpixel::Fourcc::RGB24);
-
-// Make copy.
-rapidpixel::Frame image2 = image1;
+constexpr int32_t WIDTH{640};
+constexpr int32_t HEIGHT{480};
+const rapidpixel::Frame frame{WIDTH, HEIGHT, rapidpixel::Fourcc::RGB24};
+rapidpixel::Frame copy{};
+copy = frame;
 ```
+
+
+
+## getVersion method
+
+The **getVersion()** method returns the version of the library. The method is static: it is called without an object of the class, from any thread. Method declaration:
+
+```cpp
+[[nodiscard]] static std::string getVersion();
+```
+
+**Returns:** string of the version in the form "MAJOR.MINOR.PATCH".
+
+Example:
+
+```cpp
+std::cout << "Frame version: " << rapidpixel::Frame::getVersion()
+          << std::endl;
+```
+
+Console output:
+
+```bash
+Frame version: 5.1.2
+```
+
+
+
+## Compare operator equal
+
+The operator **==** compares the attributes and the data of two frames. The data of frames with the data size 0 or with a negative data size is not compared. Operator declaration:
+
+```cpp
+bool operator==(Frame& src);
+```
+
+| Parameter | Description                                                  |
+| --------- | ------------------------------------------------------------ |
+| src       | Frame to compare with.                                       |
+
+**Returns:** TRUE if all attributes and all bytes of the data are equal or FALSE if not.
+
+Example:
+
+```cpp
+constexpr int32_t WIDTH{640};
+constexpr int32_t HEIGHT{480};
+rapidpixel::Frame first{WIDTH, HEIGHT, rapidpixel::Fourcc::RGB24};
+rapidpixel::Frame second{first};
+std::cout << ((first == second) ? "Equal" : "Different") << std::endl;
+
+// Change one byte of the data.
+first.data[0U] = 1U;
+std::cout << ((first == second) ? "Equal" : "Different") << std::endl;
+```
+
+Console output:
+
+```bash
+Equal
+Different
+```
+
+
+
+## Compare operator not equal
+
+The operator **!=** compares two frames as the operator [==](#compare-operator-equal) does. Operator declaration:
+
+```cpp
+bool operator!=(Frame& src);
+```
+
+| Parameter | Description                                                  |
+| --------- | ------------------------------------------------------------ |
+| src       | Frame to compare with.                                       |
+
+**Returns:** TRUE if an attribute or a byte of the data is different or FALSE if the frames are equal.
 
 
 
 ## cloneTo method
 
-The **cloneTo(...)** method designed to clone frame object without copy of data. Method copies frame attributes and initialize pointer to frame data without copy of data. The memory that the destination frame owned before the call is released. The destination frame does not own the data: it stays valid only as long as the source frame keeps its data. Method declaration:
+The **cloneTo(...)** method makes a clone: the attributes and the pointer to the data are copied, the data is not copied. The memory which the output frame owned before is released. The clone does not own the data: the pointer is valid until this frame releases its memory or gets new memory. Method declaration:
 
 ```cpp
 void cloneTo(Frame& dst);
@@ -353,293 +395,267 @@ void cloneTo(Frame& dst);
 
 | Parameter | Description                                                  |
 | --------- | ------------------------------------------------------------ |
-| dst       | Frame object for initialization. Method initialize only frame attributes and copies pointer to frame data. |
+| dst       | Output frame.                                                |
 
 Example:
 
 ```cpp
-// Frame filled by 0.
-rapidpixel::Frame image1(640, 480, rapidpixel::Fourcc::RGB24);
+constexpr int32_t WIDTH{640};
+constexpr int32_t HEIGHT{480};
+rapidpixel::Frame frame{WIDTH, HEIGHT, rapidpixel::Fourcc::RGB24};
+rapidpixel::Frame clone{};
+frame.cloneTo(clone);
 
-// Clone.
-rapidpixel::Frame image2;
-image1.cloneTo(image2);
+// The clone shows every change of the data.
+frame.data[0U] = 1U;
+std::cout << "First byte of the clone: "
+          << static_cast<uint32_t>(clone.data[0U]) << std::endl;
 ```
 
+Console output:
 
-
-## Compare operator equal
-
-Compare operator **"=="** compares data attributes and frame data of to Frame objects. Operator declaration:
-
-```cpp
-bool operator== (Frame& src);
-```
-
-**Returns:** TRUE if all attributes and data of two Frame objects are identical (or when comparing an object to itself) or FALSE if not.
-
-Example:
-
-```cpp
-// Frame filled by 0.
-rapidpixel::Frame image1(640, 480, rapidpixel::Fourcc::RGB24);
-rapidpixel::Frame image2(640, 480, rapidpixel::Fourcc::RGB24);
-
-// Compare.
-if (image1 == image2)
-    std::cout << "Identical" << std::endl;
-
-// Change data.
-image1.data[0] = rand() % 255;
-
-// Compare.
-if (image1 == image2)
-    std::cout << "Identical" << std::endl;
-else
-    std::cout << "Not identical" << std::endl;
-```
-
-
-
-## Compare operator not equal
-
-Compare operator **"!="** compares data attributes and frame data of to Frame objects. Operator declaration:
-
-```cpp
-bool operator!= (Frame& src);
-```
-
-**Returns:** TRUE if attributes or data of two Frame objects are not identical or FALSE if they are identical (or when comparing an object to itself).
-
-Example:
-
-```cpp
-// Frame filled by 0.
-rapidpixel::Frame image1(640, 480, rapidpixel::Fourcc::RGB24);
-rapidpixel::Frame image2(640, 480, rapidpixel::Fourcc::RGB24);
-
-// Compare.
-if (image1 != image2)
-    std::cout << "Not identical" << std::endl;
-else
-    std::cout << "Identical" << std::endl;
-
-// Change data.
-image1.data[0] = rand() % 255;
-
-// Compare.
-if (image1 != image2)
-    std::cout << "Not identical" << std::endl;
-else
-    std::cout << "Identical" << std::endl;
+```bash
+First byte of the clone: 1
 ```
 
 
 
 ## release method
 
-The **release()** method intended to release allocated memory and reset frame attributes (the pointer to data is reset too, also for a frame that does not own its data, for example a clone). Method declaration:
+The **release()** method releases the memory and makes the frame empty. The width, the height, the data size and the IDs are 0 after the call, the pixel format stays. The data of a frame which does not own its data is not released: only the pointer is set to nullptr. Method declaration:
 
 ```cpp
-void release();
-```
-
-Example:
-
-```cpp
-// Create Frame object with memory allocation.
-rapidpixel::Frame image1(640, 480, rapidpixel::Fourcc::RGB24);
-
-// Release Frame object.
-image1.release();
+void release() noexcept;
 ```
 
 
 
 ## serialize method
 
-The **serialize(...)** method intended for serialization of Frame object with data. Sometimes the user needs to serialize an object in order to transfer or write it somewhere. The method can not check the size of the buffer: it must be at least the frame data size + 26 bytes and must not overlap the data of the frame. The serialized data starts with the version of the serialization format (5.0 in all versions 5.0.x and 5.1.x of the class) followed by the width, height, FOURCC, data size, frame ID and source ID (4 bytes each, byte order of the platform) and the frame data. A frame without data is serialized without data. Method declaration:
+The **serialize(...)** method writes the frame into a buffer: a header of 26 bytes and the data of the frame. A frame without data has the data size 0 in the header. Method declaration:
 
 ```cpp
-void serialize(uint8_t* data, int& size);
+void serialize(uint8_t* serializedData, int32_t& serializedSize) const;
 ```
 
-| Parameter | Description              |
-| --------- | ------------------------ |
-| data      | Pointer to data buffer.  |
-| size      | Size of serialized data (zero if nothing was written). |
+| Parameter      | Description                                                  |
+| -------------- | ------------------------------------------------------------ |
+| serializedData | Pointer to the output buffer. The method cannot check its size: the buffer must have at least 26 bytes more than the data size of the frame and must not overlap the data of the frame. If nullptr the frame is not serialized. The pointer is used only during the call. |
+| serializedSize | Size of the serialized data, bytes. It is 0 if the frame is not serialized: the pointer is nullptr, or the size does not fit in **int32_t**. |
+
+**Table 3** - Serialized data. The numbers of 4 bytes are stored with the least significant byte first.
+
+| Position | Size, bytes | Value                                                        |
+| -------- | ----------- | ------------------------------------------------------------ |
+| 0        | 1           | Major version of the format: 5. The version of the format is not the version of the library. |
+| 1        | 1           | Minor version of the format: 0.                              |
+| 2        | 4           | Width of the frame.                                          |
+| 6        | 4           | Height of the frame.                                         |
+| 10       | 4           | Pixel format: the value of [Fourcc](#fourcc-enum) enum.      |
+| 14       | 4           | Data size.                                                   |
+| 18       | 4           | ID of the frame.                                             |
+| 22       | 4           | ID of the video source.                                      |
+| 26       | data size   | Data of the frame.                                           |
 
 Example:
 
 ```cpp
-// Init frames.
-Frame srcFrame(640, 480, Fourcc::BGR24);
+constexpr int32_t WIDTH{640};
+constexpr int32_t HEIGHT{480};
+constexpr size_t HEADER_SIZE{26U};
+const rapidpixel::Frame frame{WIDTH, HEIGHT, rapidpixel::Fourcc::GRAY};
+std::vector<uint8_t> buffer(static_cast<size_t>(frame.size) + HEADER_SIZE);
+int32_t serializedSize{0};
+frame.serialize(buffer.data(), serializedSize);
+std::cout << "Serialized data size: " << serializedSize << " bytes"
+          << std::endl;
+```
 
-// Fill source frame.
-for (int i = 0; i < srcFrame.size; ++i)
-     srcFrame.data[i] = (uint8_t)(rand() % 255);
+Console output:
 
-// Serialize data.
-uint8_t* data = new uint8_t[1920 * 1080 * 4];
-int size = 0;
-srcFrame.serialize(data, size);
+```bash
+Serialized data size: 307226 bytes
 ```
 
 
 
 ## deserialize method
 
-The **deserialize(...)** method intended for deserialization of Frame object. The method checks the version of the serialization format, the pixel format, the size of the frame and the size of the data. If the data is not valid or the memory can not be allocated the method returns FALSE and the frame is not changed. The memory of the frame is reused like in the copy operator. The serialized data can be a part of the memory of the frame. Untrusted serialized data can describe frames up to 2 GB (the maximum the class supports): check the width and height in the header (bytes 2-9) before if your application needs a lower limit. Method declaration:
+The **deserialize(...)** method reads a frame which the [serialize(...)](#serialize-method) method wrote. The data is not trusted: the method checks the version of the format, the pixel format, the width, the height and the data size before it changes the frame, and it never reads outside of the given size. The memory is used again or allocated as the operator [=](#copy-operator) does. The serialized data can be a part of the memory of this frame. The size of the memory depends on the width and the height of the header: 26 bytes can describe a frame which needs 2 GB of memory. A program which needs a smaller limit checks the width (bytes 2 - 5) and the height (bytes 6 - 9) before the call. Method declaration:
 
 ```cpp
-bool deserialize(uint8_t* data, int size);
+[[nodiscard]] bool deserialize(uint8_t* serializedData,
+                               int32_t serializedSize);
 ```
 
-| Parameter | Description              |
-| --------- | ------------------------ |
-| data      | Pointer to data buffer.  |
-| size      | Size of serialized data. |
+| Parameter      | Description                                                  |
+| -------------- | ------------------------------------------------------------ |
+| serializedData | Pointer to the serialized data. The method does not change the data. If nullptr the method returns FALSE. The pointer is used only during the call. |
+| serializedSize | Size of the serialized data, bytes: the number of bytes which can be read from the pointer. |
 
-**Returns:** TRUE of the data deserialized or FALSE if not.
+**Returns:** TRUE if the frame is deserialized or FALSE if not (the pointer is nullptr, the header is not complete, the version of the format or the pixel format is unknown, the width or the height is negative, the size of the pixel format does not fit in **int32_t**, the data size of the header is not the number of the bytes behind the header, or the memory cannot be allocated). If FALSE is returned the frame is not changed.
 
 Example:
 
 ```cpp
-// Init frames.
-Frame srcFrame(640, 480, Fourcc::BGR24);
-Frame dstFrame(1280, 720, Fourcc::YUV24);
+constexpr int32_t WIDTH{640};
+constexpr int32_t HEIGHT{480};
+constexpr size_t HEADER_SIZE{26U};
+rapidpixel::Frame frame{WIDTH, HEIGHT, rapidpixel::Fourcc::GRAY};
+std::vector<uint8_t> buffer(static_cast<size_t>(frame.size) + HEADER_SIZE);
+int32_t serializedSize{0};
+frame.serialize(buffer.data(), serializedSize);
 
-// Fill source frame.
-for (int i = 0; i < srcFrame.size; ++i)
-     srcFrame.data[i] = (uint8_t)(rand() % 255);
+rapidpixel::Frame deserialized{};
+if (!deserialized.deserialize(buffer.data(), serializedSize))
+{
+    std::cerr << "Can't deserialize the frame" << std::endl;
+    return false;
+}
+std::cout << ((frame == deserialized) ? "Equal" : "Different") << std::endl;
+```
 
-// Serialize data.
-uint8_t* data = new uint8_t[1920 * 1080 * 4];
-int size = 0;
-srcFrame.serialize(data, size);
+Console output:
 
-// Deserialize data.
-if (!dstFrame.deserialize(data, size))
-{
-    std::cout << "Data not deserialized" << std::endl;
-    return false;
-}
-
-// Compare atributes.
-if (srcFrame.size != dstFrame.size)
-{
-    std::cout << "[" << __LINE__ << "] " << __FILE__ << " : ERROR" << std::endl;
-    return false;
-}
-if (srcFrame.width != dstFrame.width)
-{
-    std::cout << "[" << __LINE__ << "] " << __FILE__ << " : ERROR" << std::endl;
-    return false;
-}
-if (srcFrame.height != dstFrame.height)
-{
-    std::cout << "[" << __LINE__ << "] " << __FILE__ << " : ERROR" << std::endl;
-    return false;
-}
-if (srcFrame.fourcc != dstFrame.fourcc)
-{
-    std::cout << "[" << __LINE__ << "] " << __FILE__ << " : ERROR" << std::endl;
-    return false;
-}
-if (srcFrame.sourceId != dstFrame.sourceId)
-{
-    cout << "[" << __LINE__ << "] " << __FILE__ << " : ERROR" << std::endl;
-    return false;
-}
-if (srcFrame.frameId != dstFrame.frameId)
-{
-    std::cout << "[" << __LINE__ << "] " << __FILE__ << " : ERROR" << std::endl;
-    return false;
-}
-
-// Compare frame data.
-for (int i = 0; i < srcFrame.size; ++i)
-{
-    if (srcFrame.data[i] != dstFrame.data[i])
-    {
-        std::cout << "[" << __LINE__ << "] " << __FILE__ << " : ERROR" << std::endl;
-        return false;
-    }
-}
+```bash
+Equal
 ```
 
 
 
-## Frame class public members
+# Data structures
 
-Frame class public members declaration:
+
+
+## Fourcc enum
+
+The enum lists the pixel formats of a frame. It is declared in the **Frame.h** file. The value of a format is its FOURCC code: the codes of four characters, the first character is the least significant byte. Enum declaration:
 
 ```cpp
-/// Frame width (pixels).
-int width{0};
-/// Frame height (pixels).
-int height{0};
-/// FOURCC code of data format.
-Fourcc fourcc{Fourcc::YUV24};
-/// Frame data size (bytes).
-int size{0};
-/// ID of frame.
-int frameId{0};
-/// ID of video source.
-int sourceId{0};
-/// Pointer to frame data.
-uint8_t* data{nullptr};
+enum class Fourcc : int32_t
+{
+    /// RGB, 3 bytes per pixel in the order R, G, B. Characters: "RGB3".
+    RGB24 = 0x33424752,
+    /// BGR, 3 bytes per pixel in the order B, G, R. Characters: "BGR3".
+    BGR24 = 0x33524742,
+    /// YUV 4:2:2, 4 bytes per 2 pixels in the order Y, U, Y, V. Characters:
+    /// "YUYV".
+    YUYV = 0x56595559,
+    /// YUV 4:2:2, 4 bytes per 2 pixels in the order U, Y, V, Y. Characters:
+    /// "UYVY".
+    UYVY = 0x59565955,
+    /// Grayscale, 1 byte per pixel. Characters: "GRAY".
+    GRAY = 0x59415247,
+    /// YUV 4:4:4, 3 bytes per pixel in the order Y, U, V. Characters: "YUV3".
+    YUV24 = 0x33565559,
+    /// YUV 4:2:0, a plane of Y and a plane of pairs U, V. Characters: "NV12".
+    NV12 = 0x3231564E,
+    /// YUV 4:2:0, a plane of Y and a plane of pairs V, U. Characters: "NV21".
+    NV21 = 0x3132564E,
+    /// YUV 4:2:0, the planes Y, U and V. Characters: "YU12".
+    YU12 = 0x32315559,
+    /// YUV 4:2:0, the planes Y, V and U. Characters: "YV12".
+    YV12 = 0x32315659,
+    /// Compressed frame: JPEG. Characters: "JPEG".
+    JPEG = 0x4745504A,
+    /// Compressed frame: H.264. Characters: "H264".
+    H264 = 0x34363248,
+    /// Compressed frame: H.265 (HEVC). Characters: "HEVC".
+    HEVC = 0x43564548
+};
 ```
 
-**Table 3** - Frame class public members.
+**Table 4** - Layout of the bytes of the pixel formats: a frame of 4 x 4 pixels.
 
-| Field    | Description                                                  |
-| -------- | ------------------------------------------------------------ |
-| width    | Frame width.                                                 |
-| height   | Frame height.                                                |
-| fourcc   | Fourcc code according to [Fourcc](#supported-pixel-formats) enum declared in **Frame.h** file. |
-| size     | Size of frame data.                                          |
-| frameId  | Frame ID. User defines this filed.                           |
-| sourceId | Source ID. User defines this field.                          |
-| data     | Pointer to frame data.                                       |
+| ![rgb](./static/rgb_pixel_format.png)**RGB24**  | ![bgr](./static/bgr_pixel_format.png)**BGR24**  |
+| ----------------------------------------------- | ----------------------------------------------- |
+| ![yuv](./static/yuv3_pixel_format.png)**YUV24** | ![gray](./static/gray_pixel_format.png)**GRAY** |
+| ![yuyv](./static/yuyv_pixel_format.png)**YUYV** | ![uyvy](./static/uyvy_pixel_format.png)**UYVY** |
+| ![nv12](./static/nv12_pixel_format.png)**NV12** | ![nv21](./static/nv21_pixel_format.png)**NV21** |
+| ![yu12](./static/yu12_pixel_format.png)**YU12** | ![yv12](./static/yv12_pixel_format.png)**YV12** |
+
+
+
+## MAKE_FOURCC_CODE macro
+
+The macro makes a FOURCC code from its four characters, for example to compare the pixel format of another program with the formats of the library. It is declared in the **Frame.h** file. The result has the type **uint32_t**. Example:
+
+```cpp
+const uint32_t code{MAKE_FOURCC_CODE('N', 'V', '1', '2')};
+if (code == static_cast<uint32_t>(rapidpixel::Fourcc::NV12))
+{
+    std::cout << "NV12" << std::endl;
+}
+```
+
+Console output:
+
+```bash
+NV12
+```
 
 
 
 # Build and connect to your project
 
-Typical commands to build **Frame** library:
+
+
+## Build stand alone
+
+The repository has no sub-repositories and no dependencies. The commands to build the library, the test application and the example:
 
 ```bash
 cd Frame
 mkdir build
 cd build
 cmake ..
-make
+cmake --build . --config Release
 ```
 
-If you want to connect Frame library to your CMake project as source code you can make follow. For example, if your repository has structure:
+The applications **FrameTest** and **FrameExample** are in the folder **bin** of the build folder (in the folder **bin/Release** with the Visual Studio generator).
+
+
+
+## CMake options
+
+**Table 5** - CMake options of the repository. **${PARENT}** is the prefix which the top-level project sets (empty if **Frame** is the top-level project).
+
+| Option                              | Default                                           | Description                                                  |
+| ----------------------------------- | ------------------------------------------------- | ------------------------------------------------------------ |
+| ${PARENT}_FRAME                     | ON                                                | Build the library.                                           |
+| ${PARENT}_FRAME_TEST                | ON (stand alone), OFF (included in other project) | Build the test application.                                  |
+| ${PARENT}_FRAME_EXAMPLE             | ON (stand alone), OFF (included in other project) | Build the example.                                           |
+| ${PARENT}_FRAME_FUZZ                | OFF                                               | Build the fuzz target of the **deserialize(...)** method. With another compiler than Clang on Linux CMake stops with an error. The option is set on the command line. |
+| ${PARENT}_SUBMODULE_CACHE_OVERWRITE | ON                                                | Forced rewriting of the options above, except the option of the fuzz targets, in the CMake cache. The top-level project sets it to OFF when it includes **Frame**. |
+| CMAKE_BUILD_TYPE                    | Release (if not specified)                        | Build type.                                                  |
+
+
+
+## Connect to your project
+
+The library is connected to a CMake project as source code. For example, your repository has the structure:
 
 ```bash
 CMakeLists.txt
 src
-    CMakeList.txt
+    CMakeLists.txt
     yourLib.h
     yourLib.cpp
 ```
 
-Create folder **3rdparty** in your repository and copy the folder of the library **Frame** there (for example from the folder **modules** of the RapidPixel SDK). New structure of your repository:
+Create the folder **3rdparty** in your repository and copy the folder of the library **Frame** there (for example from the folder **modules** of the RapidPixel SDK). The structure of your repository with the library:
 
 ```bash
 CMakeLists.txt
 src
-    CMakeList.txt
+    CMakeLists.txt
     yourLib.h
     yourLib.cpp
 3rdparty
     Frame
 ```
 
-Create CMakeLists.txt file in **3rdparty** folder. CMakeLists.txt should contain:
+Create the file **CMakeLists.txt** in the folder **3rdparty**:
 
 ```cmake
 cmake_minimum_required(VERSION 3.13)
@@ -667,6 +683,7 @@ SET(${PARENT}_SUBMODULE_FRAME                           ON  CACHE BOOL "" FORCE)
 if (${PARENT}_SUBMODULE_FRAME)
     SET(${PARENT}_FRAME                                 ON  CACHE BOOL "" FORCE)
     SET(${PARENT}_FRAME_TEST                            OFF CACHE BOOL "" FORCE)
+    SET(${PARENT}_FRAME_EXAMPLE                         OFF CACHE BOOL "" FORCE)
 endif()
 
 ################################################################################
@@ -678,12 +695,12 @@ if (${PARENT}_SUBMODULE_FRAME)
 endif()
 ```
 
-File **3rdparty/CMakeLists.txt** adds folder **Frame** to your project and excludes test application (Frame class tests) from compiling (by default test application excluded from compiling if **Frame** repository used as sub-repository). Your repository new structure will be:
+The file **3rdparty/CMakeLists.txt** adds the folder **Frame** to your project and switches the test application and the example off. The structure of your repository:
 
 ```bash
 CMakeLists.txt
 src
-    CMakeList.txt
+    CMakeLists.txt
     yourLib.h
     yourLib.cpp
 3rdparty
@@ -691,16 +708,171 @@ src
     Frame
 ```
 
-Next you need include folder 3rdparty in main **CMakeLists.txt** file of your repository. Add string at the end of your main **CMakeLists.txt**:
+Add the folder **3rdparty** at the end of the main **CMakeLists.txt** file of your repository:
 
 ```cmake
 add_subdirectory(3rdparty)
 ```
 
-Next you have to include Frame library in your **src/CMakeLists.txt** file:
+Link the library in the file **src/CMakeLists.txt** of your repository:
 
 ```cmake
 target_link_libraries(${PROJECT_NAME} Frame)
 ```
 
-Done!
+
+
+# Portability
+
+The serialized data has the same bytes on every computer: the **serialize(...)** and **deserialize(...)** methods do not depend on the byte order of the processor. The library has no code for particular instruction sets.
+
+
+
+# Example
+
+The example makes a frame, copies and clones it, and writes it into a buffer and reads it from the buffer. The file **example/main.cpp**:
+
+```cpp
+#include <cstddef>
+#include <cstdint>
+#include <exception>
+#include <iostream>
+#include <vector>
+#include "Frame.h"
+
+
+
+namespace
+{
+/// Width of the frame in the example, pixels.
+constexpr int32_t FRAME_WIDTH{640};
+/// Height of the frame in the example, pixels.
+constexpr int32_t FRAME_HEIGHT{480};
+/// ID of the frame in the example.
+constexpr int32_t FRAME_ID{10};
+/// Brightness of all pixels of the frame in the example.
+constexpr uint8_t BRIGHTNESS{128U};
+/// Size of the header of the serialized data, bytes.
+constexpr size_t HEADER_SIZE{26U};
+
+
+
+/// Print the attributes of a frame.
+void printFrame(const char* name, const rapidpixel::Frame& frame)
+{
+    std::cout << name << ": " << frame.width << "x" << frame.height
+              << ", data size " << frame.size << " bytes, frame ID "
+              << frame.frameId << std::endl;
+}
+
+
+
+/// Run the example. Returns true if all calls of the library succeeded.
+[[nodiscard]] bool runExample()
+{
+    std::cout << "Frame v" << rapidpixel::Frame::getVersion() << std::endl;
+
+    // A new frame with memory for the pixels. All bytes are 0.
+    using rapidpixel::Fourcc;
+    rapidpixel::Frame frame{FRAME_WIDTH, FRAME_HEIGHT, Fourcc::GRAY};
+    if (frame.data == nullptr)
+    {
+        std::cerr << "The frame is empty" << std::endl;
+        return false;
+    }
+    frame.frameId = FRAME_ID;
+    printFrame("Frame", frame);
+
+    // A copy has memory of its own: it does not change with the frame.
+    const rapidpixel::Frame copy{frame};
+
+    // A clone uses the memory of the frame.
+    rapidpixel::Frame clone{};
+    frame.cloneTo(clone);
+
+    // Write the pixels: the size field is the number of the bytes.
+    const size_t dataSize{static_cast<size_t>(frame.size)};
+    for (size_t i{0U}; i < dataSize; ++i)
+    {
+        frame.data[i] = BRIGHTNESS;
+    }
+    std::cout << "First pixel of the copy: "
+              << static_cast<uint32_t>(copy.data[0U])
+              << ", of the clone: " << static_cast<uint32_t>(clone.data[0U])
+              << std::endl;
+
+    // Serialize the frame. The buffer needs 26 bytes more than the data.
+    std::vector<uint8_t> buffer(dataSize + HEADER_SIZE);
+    int32_t serializedSize{0};
+    frame.serialize(buffer.data(), serializedSize);
+    std::cout << "Serialized data size: " << serializedSize << " bytes"
+              << std::endl;
+
+    // Deserialize the frame into another object.
+    rapidpixel::Frame deserialized{};
+    if (!deserialized.deserialize(buffer.data(), serializedSize))
+    {
+        std::cerr << "Can't deserialize the frame" << std::endl;
+        return false;
+    }
+    printFrame("Deserialized frame", deserialized);
+    std::cout << "The frames are "
+              << ((frame == deserialized) ? "equal" : "different")
+              << std::endl;
+
+    // Data which is not valid is rejected.
+    buffer[0U] = 0U;
+    if (deserialized.deserialize(buffer.data(), serializedSize))
+    {
+        std::cerr << "Not valid data was accepted" << std::endl;
+        return false;
+    }
+
+    return true;
+}
+
+
+
+/// Run the application and report an exception. Returns true if the example
+/// finished without an error.
+[[nodiscard]] bool run()
+{
+    bool result{false};
+    try
+    {
+        result = runExample();
+    }
+    catch (const std::exception& error)
+    {
+        std::cerr << "Exception: " << error.what() << std::endl;
+    }
+    return result;
+}
+}
+
+
+
+int main()
+{
+    // No exception leaves main(): an error is reported by the exit code.
+    try
+    {
+        return run() ? 0 : 1;
+    }
+    catch (...)
+    {
+        return 1;
+    }
+}
+```
+
+Console output:
+
+```bash
+Frame v5.1.2
+Frame: 640x480, data size 307200 bytes, frame ID 10
+First pixel of the copy: 0, of the clone: 128
+Serialized data size: 307226 bytes
+Deserialized frame: 640x480, data size 307200 bytes, frame ID 10
+The frames are equal
+```
