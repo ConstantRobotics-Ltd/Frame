@@ -20,6 +20,12 @@ namespace
 constexpr int32_t MAX_DATA_SIZE{std::numeric_limits<int32_t>::max()};
 /// Result of the calculation of a data size which is not valid.
 constexpr int64_t NOT_VALID_SIZE{-1};
+/// Largest memory of a frame which is allocated for serialized data of any
+/// size, bytes: the memory of a compressed frame with 8192 x 8192 pixels.
+constexpr int64_t MEMORY_SIZE_LIMIT{268435456};
+/// Number of the bytes of larger memory for which the serialized data must
+/// have one byte.
+constexpr int64_t MEMORY_BYTES_PER_DATA_BYTE{1024};
 
 /// Number of bits in a byte.
 constexpr uint32_t BITS_IN_BYTE{8U};
@@ -485,11 +491,22 @@ bool rapidpixel::Frame::deserialize(
     {
         return false;
     }
-    if (calculateDataSize(header.fourcc, header.width, header.height) < 0)
+    const int64_t memorySize{
+        calculateDataSize(header.fourcc, header.width, header.height)};
+    if (memorySize < 0)
     {
         return false;
     }
     if (header.size != (serializedSize - HEADER_SIZE))
+    {
+        return false;
+    }
+
+    // The memory is allocated for the width and the height of the header. A
+    // few bytes of data must not make the program allocate gigabytes.
+    const int64_t dataSize{header.size};
+    if ((memorySize > MEMORY_SIZE_LIMIT) &&
+        (memorySize > (dataSize * MEMORY_BYTES_PER_DATA_BYTE)))
     {
         return false;
     }

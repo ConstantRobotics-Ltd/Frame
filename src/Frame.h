@@ -223,7 +223,9 @@ public:
      * The method checks the version of the format, the pixel format, the width,
      * the height and the data size before it changes the frame. The memory is
      * used again or allocated as the assignment operator does. The serialized
-     * data can be a part of the memory of this frame.
+     * data can be a part of the memory of this frame. A frame which needs more
+     * than 268435456 bytes of memory must have at least one byte of data for
+     * every 1024 bytes of the memory.
      *
      * @param serializedData Pointer to the serialized data. The method does
      * not change the data. The pointer is used only during the call.

@@ -20,9 +20,14 @@ constexpr size_t HEIGHT_POS{6U};
 constexpr size_t LAST_BYTE_OFFSET{3U};
 /// Number of bits in a byte.
 constexpr uint32_t BITS_IN_BYTE{8U};
-/// Largest number of pixels of a frame: the method allocates the memory for
-/// the width and the height of the header.
+/// Largest number of pixels of a frame for which the method allocates memory:
+/// larger frames make the fuzzing slow.
 constexpr uint64_t MAX_PIXELS_NUMBER{1000000U};
+/// Largest number of pixels of a frame which the method accepts with any
+/// number of bytes. Every pixel format needs at least one byte for a pixel.
+constexpr uint64_t PIXELS_NUMBER_LIMIT{268435456U};
+/// Largest number of pixels of a larger frame for one byte of the input.
+constexpr uint64_t PIXELS_PER_BYTE{1024U};
 /// Width and height of the frame before the deserialization.
 constexpr int32_t INITIAL_SIDE{2};
 /// ID of the frame before the deserialization.
@@ -57,17 +62,30 @@ void require(bool property) noexcept
 
 
 
-/// Check if the header describes a frame which needs too much memory for the
-/// fuzzing.
-[[nodiscard]] bool isTooLarge(const std::vector<uint8_t>& data) noexcept
+/// Get the number of the pixels which the header describes. The result is 0 if
+/// the header is not complete.
+[[nodiscard]] uint64_t getPixelsNumber(
+        const std::vector<uint8_t>& data) noexcept
 {
     if (data.size() < HEADER_SIZE)
     {
-        return false;
+        return 0U;
     }
     const uint64_t width{loadNumber(data, WIDTH_POS)};
     const uint64_t height{loadNumber(data, HEIGHT_POS)};
-    return (width * height) > MAX_PIXELS_NUMBER;
+    return width * height;
+}
+
+
+
+/// Check if the method must refuse the frame, because the input is too short
+/// for the memory which the frame needs.
+[[nodiscard]] bool isTooShort(const std::vector<uint8_t>& data) noexcept
+{
+    const uint64_t pixelsNumber{getPixelsNumber(data)};
+    const uint64_t dataSize{data.size()};
+    return (pixelsNumber > PIXELS_NUMBER_LIMIT) &&
+           (pixelsNumber > (dataSize * PIXELS_PER_BYTE));
 }
 
 
@@ -88,9 +106,10 @@ void require(bool property) noexcept
 
 
 /// Fuzz target of Frame::deserialize(...). The input is given to the method as
-/// it is. Two properties must hold for every input: a deserialization which
-/// fails does not change the frame, and a frame which is deserialized is
-/// serialized into the same data.
+/// it is. Three properties must hold for every input: a deserialization which
+/// fails does not change the frame, a frame which is deserialized is
+/// serialized into the same data, and a short input does not make the method
+/// allocate the memory of a very large frame.
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
 {
     // The method takes the size as int32_t: a larger input is not used. The
@@ -102,7 +121,8 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
     }
     std::vector<uint8_t> input(size);
     static_cast<void>(std::copy_n(data, size, input.begin()));
-    if (isTooLarge(input))
+    const bool isRefused{isTooShort(input)};
+    if ((getPixelsNumber(input) > MAX_PIXELS_NUMBER) && !isRefused)
     {
         return 0;
     }
@@ -118,6 +138,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
         require(frame == before);
         return 0;
     }
+    require(!isRefused);
 
     // The serialized data is the input. A frame which has the memory gets the
     // same content.

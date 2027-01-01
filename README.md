@@ -481,7 +481,7 @@ Serialized data size: 307226 bytes
 
 ## deserialize method
 
-The **deserialize(...)** method reads a frame which the [serialize(...)](#serialize-method) method wrote. The data is not trusted: the method checks the version of the format, the pixel format, the width, the height and the data size before it changes the frame, and it never reads outside of the given size. The memory is used again or allocated as the operator [=](#copy-operator) does. The serialized data can be a part of the memory of this frame. The size of the memory depends on the width and the height of the header: 26 bytes can describe a frame which needs 2 GB of memory. A program which needs a smaller limit checks the width (bytes 2 - 5) and the height (bytes 6 - 9) before the call. Method declaration:
+The **deserialize(...)** method reads a frame which the [serialize(...)](#serialize-method) method wrote. The data is not trusted: the method checks the version of the format, the pixel format, the width, the height and the data size before it changes the frame, and it never reads outside of the given size. The memory is used again or allocated as the operator [=](#copy-operator) does. The serialized data can be a part of the memory of this frame. The size of the memory depends on the pixel format, the width and the height of the header. A frame which needs more than 268435456 bytes (256 MB) of memory is accepted only if it has at least one byte of data for every 1024 bytes of the memory: a short message cannot make a program allocate gigabytes. A program which needs a smaller limit checks the width (bytes 2 - 5) and the height (bytes 6 - 9) before the call. Method declaration:
 
 ```cpp
 [[nodiscard]] bool deserialize(uint8_t* serializedData,
@@ -493,7 +493,7 @@ The **deserialize(...)** method reads a frame which the [serialize(...)](#serial
 | serializedData | Pointer to the serialized data. The method does not change the data. If nullptr the method returns FALSE. The pointer is used only during the call. |
 | serializedSize | Size of the serialized data, bytes: the number of bytes which can be read from the pointer. |
 
-**Returns:** TRUE if the frame is deserialized or FALSE if not (the pointer is nullptr, the header is not complete, the version of the format or the pixel format is unknown, the width or the height is negative, the size of the pixel format does not fit in **int32_t**, the data size of the header is not the number of the bytes behind the header, or the memory cannot be allocated). If FALSE is returned the frame is not changed.
+**Returns:** TRUE if the frame is deserialized or FALSE if not (the pointer is nullptr, the header is not complete, the version of the format or the pixel format is unknown, the width or the height is negative, the size of the pixel format does not fit in **int32_t**, the data size of the header is not the number of the bytes behind the header, the data is too short for the memory which the frame needs, or the memory cannot be allocated). If FALSE is returned the frame is not changed.
 
 Example:
 

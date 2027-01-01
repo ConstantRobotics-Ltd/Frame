@@ -1926,6 +1926,70 @@ void setView(rapidpixel::Frame& frame, const Attributes& attributes,
 
 
 
+/// Deserialization of large frames test: a frame which needs more than 256 MB
+/// of memory is accepted only if its data has at least one byte for every
+/// 1024 bytes of the memory.
+[[nodiscard]] bool deserializationLargeFrameTest()
+{
+    using rapidpixel::Fourcc;
+    // The memory of the first two frames has 268435456 bytes. The memory of
+    // the last two frames has 1024 bytes for every byte of the data.
+    const std::vector<Attributes> accepted{
+        {16384, 16384, Fourcc::GRAY, 0, 1, 2},
+        {8192, 8192, Fourcc::HEVC, 1, 3, 4},
+        {16384, 16385, Fourcc::GRAY, 262160, 5, 6},
+        {8192, 8193, Fourcc::H264, 262176, 7, 8}};
+    for (const Attributes& attributes : accepted)
+    {
+        const std::vector<uint8_t> data{
+            makeData(static_cast<size_t>(attributes.size))};
+        rapidpixel::Frame frame{};
+        const bool isRead{
+            deserializeFrame(frame, makeSerialized(attributes, data))};
+        const bool isCorrect{
+            isRead && checkAttributes(frame, attributes, "Large frame") &&
+            checkData(frame, data, "Large frame")};
+        if (!isCorrect)
+        {
+            printAttributes("  not accepted: ", attributes);
+            return false;
+        }
+        // The memory behind the data is filled with zeros up to its end.
+        const FrameSize frameSize{frame.width, frame.height};
+        const int32_t memorySize{expectedSize(frame.fourcc, frameSize)};
+        if (frame.data[static_cast<size_t>(memorySize) - 1U] != 0U)
+        {
+            return fail("The last byte of the memory is not 0");
+        }
+    }
+
+    // The same frames with one byte less and the largest frames without data
+    // or with little data.
+    const std::vector<Attributes> rejected{
+        {16384, 16385, Fourcc::GRAY, 262159, 0, 0},
+        {8192, 8193, Fourcc::H264, 262175, 0, 0},
+        {16384, 16385, Fourcc::GRAY, 0, 0, 0},
+        {8192, 8193, Fourcc::HEVC, 1, 0, 0},
+        {46340, 46340, Fourcc::GRAY, 0, 0, 0},
+        {32767, 32767, Fourcc::YUYV, 0, 0, 0},
+        {23170, 23170, Fourcc::JPEG, 262144, 0, 0},
+        {1, MAX_INT, Fourcc::GRAY, 0, 0, 0}};
+    bool passed{true};
+    for (const Attributes& attributes : rejected)
+    {
+        const std::vector<uint8_t> data{
+            makeData(static_cast<size_t>(attributes.size))};
+        if (!isRejected(makeSerialized(attributes, data)))
+        {
+            printAttributes("  not rejected: ", attributes);
+            passed = false;
+        }
+    }
+    return passed;
+}
+
+
+
 /// Deserialization into existing memory test: a frame with the same width,
 /// height and pixel format gets the data into the memory which it has. The
 /// bytes behind the data stay.
@@ -2341,6 +2405,8 @@ void setView(rapidpixel::Frame& frame, const Attributes& attributes,
                      &deserializationNotValidDataTest) && passed;
     passed = runTest("Deserialization of not valid fields test",
                      &deserializationNotValidFieldsTest) && passed;
+    passed = runTest("Deserialization of large frames test",
+                     &deserializationLargeFrameTest) && passed;
     passed = runTest("Deserialization into existing memory test",
                      &deserializationToExistingMemoryTest) && passed;
     passed = runTest("Deserialization into new memory test",
