@@ -575,6 +575,8 @@ enum class Fourcc : int32_t
 | ![nv12](./static/nv12_pixel_format.png)**NV12** | ![nv21](./static/nv21_pixel_format.png)**NV21** |
 | ![yu12](./static/yu12_pixel_format.png)**YU12** | ![yv12](./static/yv12_pixel_format.png)**YV12** |
 
+The documentation of the Linux kernel (V4L2) describes these formats in detail: [RGB24](https://docs.kernel.org/userspace-api/media/v4l/pixfmt-rgb.html#v4l2-pix-fmt-rgb24), [BGR24](https://docs.kernel.org/userspace-api/media/v4l/pixfmt-rgb.html#v4l2-pix-fmt-bgr24), [YUYV](https://docs.kernel.org/userspace-api/media/v4l/pixfmt-packed-yuv.html#v4l2-pix-fmt-yuyv), [UYVY](https://docs.kernel.org/userspace-api/media/v4l/pixfmt-packed-yuv.html#v4l2-pix-fmt-vyuy), [GRAY](https://docs.kernel.org/userspace-api/media/v4l/pixfmt-yuv-luma.html#v4l2-pix-fmt-grey), [YUV24](https://docs.kernel.org/userspace-api/media/v4l/pixfmt-packed-yuv.html#v4l2-pix-fmt-yuv24), [NV12](https://docs.kernel.org/userspace-api/media/v4l/pixfmt-yuv-planar.html#v4l2-pix-fmt-nv12), [NV21](https://docs.kernel.org/userspace-api/media/v4l/pixfmt-yuv-planar.html#v4l2-pix-fmt-nv21), [YU12 and YV12](https://docs.kernel.org/userspace-api/media/v4l/pixfmt-yuv-planar.html#v4l2-pix-fmt-yuv420), [JPEG](https://docs.kernel.org/userspace-api/media/v4l/pixfmt-compressed.html#v4l2-pix-fmt-jpeg), [H264](https://docs.kernel.org/userspace-api/media/v4l/pixfmt-compressed.html#v4l2-pix-fmt-h264) and [HEVC](https://docs.kernel.org/userspace-api/media/v4l/pixfmt-compressed.html#v4l2-pix-fmt-hevc).
+
 
 
 ## MAKE_FOURCC_CODE macro
