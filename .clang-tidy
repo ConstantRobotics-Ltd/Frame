@@ -46,6 +46,9 @@ Checks:
   # reinterpret_cast is limited by LNG-402, which allows the cast to a
   # pointer to bytes. The check cannot tell the allowed form.
   - '-cppcoreguidelines-pro-type-reinterpret-cast'
+  # A public header file has the long form of a nested namespace: Visual
+  # Studio accepts the short form only in the C++17 mode (LNG-101).
+  - '-modernize-concat-nested-namespaces'
   # The type of a variable is written in its declaration (LNG-302).
   - '-modernize-use-auto'
   # The return type is written before the name of the function.
@@ -70,6 +73,11 @@ CheckOptions:
   cppcoreguidelines-narrowing-conversions.WarnOnEquivalentBitWidth: true
   cppcoreguidelines-macro-usage.AllowedRegexp: '^[A-Z0-9_]+_VERSION$'
   hicpp-signed-bitwise.IgnorePositiveIntegerLiterals: false
+  # A function of POSIX stands in a header of the C library whose C++ form the
+  # code includes (<csignal> for <signal.h>, LNG-101), and a part of the types
+  # and constants stands in internal headers of the platform, which no code
+  # includes. The check does not report headers with these names.
+  misc-include-cleaner.IgnoreHeaders: '(signal|time|stdlib|stdio|string|limits|poll)\.h;(asm|asm-generic|bits)/.*'
   misc-non-private-member-variables-in-classes.IgnoreClassesWithAllMemberVariablesBeingPublic: true
   readability-function-cognitive-complexity.Threshold: 25
   readability-function-size.LineThreshold: 100
@@ -97,8 +105,8 @@ CheckOptions:
   readability-identifier-naming.MethodCase: camelBack
   readability-identifier-naming.ParameterCase: camelBack
   readability-identifier-naming.VariableCase: camelBack
-  # The only variables outside of a function are those of the permits
-  # PERMIT-03 and PERMIT-06 (LNG-304): they have the prefix g_ (STY-201).
+  # The only variables outside of a function are those of the permits which
+  # LNG-304 names: they have the prefix g_ (STY-201).
   readability-identifier-naming.GlobalVariableCase: camelBack
   readability-identifier-naming.GlobalVariablePrefix: g_
   readability-identifier-naming.MemberCase: camelBack
