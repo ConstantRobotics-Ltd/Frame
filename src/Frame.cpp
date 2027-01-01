@@ -36,9 +36,9 @@ constexpr size_t COMPARE_BLOCK_SIZE{1024U};
 /// First byte of the serialized data: the major version of the format. The
 /// version of the format is not the version of the library: it changes only
 /// if the layout of the serialized data changes.
-constexpr uint32_t FORMAT_MAJOR_VERSION{5U};
+constexpr uint32_t DATA_MAJOR_VERSION{5U};
 /// Second byte of the serialized data: the minor version of the format.
-constexpr uint32_t FORMAT_MINOR_VERSION{0U};
+constexpr uint32_t DATA_MINOR_VERSION{0U};
 /// Position of the major version of the format in the serialized data.
 constexpr size_t MAJOR_POS{0U};
 /// Position of the minor version of the format in the serialized data.
@@ -451,8 +451,8 @@ void rapidpixel::Frame::serialize(
         return;
     }
 
-    storeByte(serializedData, MAJOR_POS, FORMAT_MAJOR_VERSION);
-    storeByte(serializedData, MINOR_POS, FORMAT_MINOR_VERSION);
+    storeByte(serializedData, MAJOR_POS, DATA_MAJOR_VERSION);
+    storeByte(serializedData, MINOR_POS, DATA_MINOR_VERSION);
     storeNumber(serializedData, WIDTH_POS, width);
     storeNumber(serializedData, HEIGHT_POS, height);
     storeNumber(serializedData, FOURCC_POS, static_cast<int32_t>(fourcc));
@@ -477,8 +477,8 @@ bool rapidpixel::Frame::deserialize(
     {
         return false;
     }
-    if ((loadByte(serializedData, MAJOR_POS) != FORMAT_MAJOR_VERSION) ||
-        (loadByte(serializedData, MINOR_POS) != FORMAT_MINOR_VERSION))
+    if ((loadByte(serializedData, MAJOR_POS) != DATA_MAJOR_VERSION) ||
+        (loadByte(serializedData, MINOR_POS) != DATA_MINOR_VERSION))
     {
         return false;
     }

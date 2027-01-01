@@ -25,6 +25,9 @@ Checks:
   - 'readability-*'
   # The order of parameters follows the existing interfaces of the SDK.
   - '-bugprone-easily-swappable-parameters'
+  # The result of a postfix operator is not const: the check asks for the
+  # opposite of readability-const-return-type.
+  - '-cert-dcl21-cpp'
   # do-while loops are allowed.
   - '-cppcoreguidelines-avoid-do-while'
   # The same check runs as readability-magic-numbers with the options below.
