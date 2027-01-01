@@ -6,7 +6,7 @@ cmake_minimum_required(VERSION 3.13)
 ## LIBRARY-PROJECT
 ## name and version
 ###############################################################################
-project(Frame VERSION 5.1.2 LANGUAGES CXX)
+project(Frame VERSION 5.2.0 LANGUAGES CXX)
 
 
 

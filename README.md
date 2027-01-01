@@ -4,7 +4,7 @@
 
 # **Frame C++ library**
 
-**v5.1.2**
+**v5.2.0**
 
 
 
@@ -68,6 +68,7 @@ The **Frame** library describes one video frame. The **Frame** class holds the a
 | 5.1.0   | 04.10.2026   | - Review of the class, errors fixed: <br />- `deserialize(...)` could write beyond the allocated memory (the data size of the serialized data is larger than the pixel format needs), could free the memory twice (unknown pixel format) and used negative or overflowing sizes.<br />- Copy operator and copy constructor: memory freed twice or used after it was freed (empty source, size 0, failed allocation), frames with a data size that does not match the pixel format (for example compressed frames without dimensions) were copied without data.<br />- `release()` resets the pointer to data.<br />- `cloneTo(...)` releases the memory of the destination frame (memory leak).<br />- Compare operators and `serialize(...)` do not dereference a null data pointer.<br />- Frame sizes are calculated in 64 bit, sizes that do not fit in an int give an empty frame.<br />- The copy operator and `deserialize(...)` do not change the frame if the memory can not be allocated.<br />- Version of the serialization format is independent of the library version (format 5.0, compatible with 5.0.x).<br />- Interface not changed.<br />- Tests extended. |
 | 5.1.1   | 06.10.2026   | - `deserialize(...)`: use of released memory fixed if the serialized data is a part of the memory of the frame (the old memory was released before the data was copied), overlapping copy fixed if the memory of the frame is reused.<br />- `deserialize(...)` returns FALSE (does not throw `std::bad_alloc`) if the memory can not be allocated, as documented.<br />- Copy operator: overlapping copy fixed if the data of the source is a part of the memory of the destination.<br />- New memory is filled with zeros only behind the copied data.<br />- `MAKE_FOURCC_CODE` macro uses `static_cast`.<br />- Documentation: memory ownership and memory size rules.<br />- Tests extended (aliasing, all pixel formats), test data without `rand()`.<br />- Interface and class layout not changed (compatible with 5.0.x). |
 | 5.1.2   | 14.12.2026   | - Exploit-mitigation flags in the build of the library: stack protector, `_FORTIFY_SOURCE=2` in optimized builds, stack-clash and control-flow protection if the compiler supports them for the target, full RELRO and a non-executable stack for a dynamic library on Linux, `/sdl`, `/GS` and `/guard:cf` with MSVC. |
+| 5.2.0   | 01.01.2027   | - The methods `getVersion()` and `deserialize(...)` are marked `[[nodiscard]]`: the compiler gives a warning if the result is not used. The method `release()` does not throw, the method `serialize(...)` can be called for a constant frame.<br />- The assignment operator cannot be called for a temporary object.<br />- `deserialize(...)` returns FALSE for a frame which needs more than 256 MB of memory if its data has less than one byte for every 1024 bytes of the memory.<br />- Example program added.<br />- CMake option of the fuzz target added.<br />- Code, tests and documentation follow the coding standards of the SDK. The format of the serialized data is not changed. |
 
 
 
@@ -327,7 +328,7 @@ std::cout << "Frame version: " << rapidpixel::Frame::getVersion()
 Console output:
 
 ```bash
-Frame version: 5.1.2
+Frame version: 5.2.0
 ```
 
 
@@ -869,7 +870,7 @@ int main()
 Console output:
 
 ```bash
-Frame v5.1.2
+Frame v5.2.0
 Frame: 640x480, data size 307200 bytes, frame ID 10
 First pixel of the copy: 0, of the clone: 128
 Serialized data size: 307226 bytes
