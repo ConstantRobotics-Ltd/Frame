@@ -1,6 +1,10 @@
 #ifndef RAPIDPIXEL_FRAME_H
 #define RAPIDPIXEL_FRAME_H
+// The headers <cstring> and <memory> are not used in this file. They stay for
+// the programs which include only this file and use them.
 #include <cstdint>
+#include <cstring>
+#include <memory>
 #include <string>
 #include <vector>
 
