@@ -277,9 +277,12 @@ private:
 
 // Compatibility: all names of namespace rapidpixel are also available in
 // namespace cr::video.
-namespace cr::video
+namespace cr
+{
+namespace video
 {
 using namespace ::rapidpixel;
+}
 }
 
 #endif
