@@ -8,7 +8,6 @@
 #include <new>
 #include <string>
 #include <type_traits>
-#include <utility>
 #include <vector>
 #include "FrameVersion.h"
 
@@ -280,11 +279,15 @@ void moveBytes(const uint8_t* source, size_t size, uint8_t* target) noexcept
 [[nodiscard]] std::vector<uint8_t> makeMemory(
         size_t memorySize, const uint8_t* data, size_t dataSize)
 {
-    std::vector<uint8_t> memory(memorySize);
+    // Every byte is written once: memory which is filled with zeros before the
+    // copy takes twice the time for a large frame.
+    std::vector<uint8_t> memory{};
+    memory.reserve(memorySize);
     if (dataSize > 0U)
     {
-        static_cast<void>(std::copy_n(data, dataSize, memory.begin()));
+        memory.assign(data, data + dataSize);
     }
+    memory.resize(memorySize);
     return memory;
 }
 }
@@ -556,22 +559,8 @@ void rapidpixel::Frame::copyFrame(const Frame& src, const uint8_t* srcData)
         const int64_t memorySize{std::max(
                 calculateDataSize(src.fourcc, src.width, src.height),
                 minMemorySize)};
-        // A frame which owns its data gives its whole memory at once: this
-        // is faster, because makeMemory(...) fills the memory with zeros first.
-        const size_t newSize{static_cast<size_t>(memorySize)};
-        const bool isWholeMemoryCopied{
-            (srcData == src.m_memory.data()) &&
-            (copySize == newSize) && (src.m_memory.size() == newSize)};
-        std::vector<uint8_t> memory{};
-        if (isWholeMemoryCopied)
-        {
-            memory = src.m_memory;
-        }
-        else
-        {
-            memory = makeMemory(newSize, srcData, copySize);
-        }
-        m_memory = std::move(memory);
+        m_memory =
+            makeMemory(static_cast<size_t>(memorySize), srcData, copySize);
         data = m_memory.empty() ? nullptr : m_memory.data();
         width = src.width;
         height = src.height;
