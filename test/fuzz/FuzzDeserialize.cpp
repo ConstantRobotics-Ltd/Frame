@@ -130,7 +130,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
     rapidpixel::Frame frame{
         INITIAL_SIDE, INITIAL_SIDE, rapidpixel::Fourcc::GRAY};
     frame.frameId = INITIAL_FRAME_ID;
-    rapidpixel::Frame before{frame};
+    const rapidpixel::Frame before{frame};
 
     if (!frame.deserialize(input.data(), static_cast<int32_t>(size)))
     {

@@ -82,9 +82,9 @@ enum class Fourcc : int32_t
  * bytes. The bytes behind the copied data are 0. The size of the pixel format
  * is width * height * 3 (RGB24, BGR24, YUV24), width * (height + height / 2)
  * (NV12, NV21, YU12, YV12), width * height * 2 (YUYV, UYVY), width * height
- * (GRAY) or width * height * 4 (JPEG, H264, HEVC: the largest size of the
- * compressed data). A frame whose data size does not fit in int32_t is not
- * supported.
+ * (GRAY) or width * height * 4 (JPEG, H264, HEVC: enough for the compressed
+ * data, but a JPEG image of a very small frame can be larger). A frame whose
+ * data size does not fit in int32_t is not supported.
  *
  * @note The class is not thread-safe: an object must not be accessed from
  * several threads at the same time without external synchronization. This
@@ -165,26 +165,6 @@ public:
      * @return String of the version: "Major.Minor.Patch".
      */
     [[nodiscard]] static std::string getVersion();
-
-    /**
-     * @brief Check if two frames are equal.
-     *
-     * The data of frames with the data size 0 or with a negative data size is
-     * not compared.
-     *
-     * @param src Frame to compare with.
-     * @return TRUE if all attributes and all bytes of the data are equal or
-     * FALSE if not.
-     */
-    bool operator==(Frame& src);
-
-    /**
-     * @brief Check if two frames are different.
-     * @param src Frame to compare with.
-     * @return TRUE if an attribute or a byte of the data is different or FALSE
-     * if the frames are equal.
-     */
-    bool operator!=(Frame& src);
 
     /**
      * @brief Make a clone: the attributes and the pointer to the data are
@@ -278,6 +258,32 @@ private:
     /// data.
     std::vector<uint8_t> m_memory{};
 };
+
+
+
+/**
+ * @brief Check if two frames are equal.
+ *
+ * The data of frames with the data size 0 or with a negative data size is not
+ * compared.
+ *
+ * @param left First frame.
+ * @param right Second frame.
+ * @return TRUE if all attributes and all bytes of the data are equal or FALSE
+ * if not.
+ */
+bool operator==(const Frame& left, const Frame& right);
+
+
+
+/**
+ * @brief Check if two frames are different.
+ * @param left First frame.
+ * @param right Second frame.
+ * @return TRUE if an attribute or a byte of the data is different or FALSE if
+ * the frames are equal.
+ */
+bool operator!=(const Frame& left, const Frame& right);
 }
 
 

@@ -271,7 +271,7 @@ void fillData(rapidpixel::Frame& frame, size_t first = 0U) noexcept
         break;
 
     default:
-        // Compressed data: the largest size.
+        // Compressed data: four bytes for a pixel.
         size = pixels * 4;
         break;
     }
@@ -1384,10 +1384,11 @@ void setView(
 
 
 /// Compare two frames with both operators in both directions. The operators
-/// must give the same answer: the frames are equal or not.
+/// must give the same answer: the frames are equal or not. They also take
+/// constant frames.
 [[nodiscard]] bool checkCompare(
-        rapidpixel::Frame& first, rapidpixel::Frame& second, bool isEqual,
-        const char* text)
+        const rapidpixel::Frame& first, const rapidpixel::Frame& second,
+        bool isEqual, const char* text)
 {
     const bool isFirstEqual{first == second};
     const bool isSecondEqual{second == first};
@@ -1484,7 +1485,7 @@ void setView(
     constexpr int32_t HEIGHT{100};
     rapidpixel::Frame first{WIDTH, HEIGHT, rapidpixel::Fourcc::BGR24};
     fillData(first);
-    rapidpixel::Frame second{first};
+    const rapidpixel::Frame second{first};
     if (!checkCompare(first, second, true, "Equal large frames"))
     {
         return false;

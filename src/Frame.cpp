@@ -121,7 +121,7 @@ constexpr std::array<rapidpixel::Fourcc, FORMATS_NUMBER> FORMATS{
     case Fourcc::JPEG:
     case Fourcc::H264:
     case Fourcc::HEVC:
-        // The largest size of the compressed data.
+        // Enough for the compressed data of a usual frame.
         dataSize = pixelsNumber * 4;
         break;
 
@@ -358,43 +358,6 @@ std::string rapidpixel::Frame::getVersion()
 
 
 
-bool rapidpixel::Frame::operator==(Frame& src)
-{
-    const bool areAttributesEqual{
-        (width == src.width) && (height == src.height) &&
-        (fourcc == src.fourcc) && (size == src.size) &&
-        (frameId == src.frameId) && (sourceId == src.sourceId)};
-    if (!areAttributesEqual)
-    {
-        return false;
-    }
-
-    // Two frames with the same data are equal, for example a frame and its
-    // clone. Data without bytes is not compared.
-    if ((data == src.data) || (size <= 0))
-    {
-        return true;
-    }
-
-    // A frame which has a data size and no data is not equal to a frame with
-    // data.
-    if ((data == nullptr) || (src.data == nullptr))
-    {
-        return false;
-    }
-
-    return areBytesEqual(data, src.data, static_cast<size_t>(size));
-}
-
-
-
-bool rapidpixel::Frame::operator!=(Frame& src)
-{
-    return !(*this == src);
-}
-
-
-
 void rapidpixel::Frame::cloneTo(Frame& dst)
 {
     if (this == &dst)
@@ -566,4 +529,41 @@ void rapidpixel::Frame::copyFrame(const Frame& src, const uint8_t* srcData)
     size = srcSize;
     frameId = src.frameId;
     sourceId = src.sourceId;
+}
+
+
+
+bool rapidpixel::operator==(const Frame& left, const Frame& right)
+{
+    const bool areAttributesEqual{
+        (left.width == right.width) && (left.height == right.height) &&
+        (left.fourcc == right.fourcc) && (left.size == right.size) &&
+        (left.frameId == right.frameId) && (left.sourceId == right.sourceId)};
+    if (!areAttributesEqual)
+    {
+        return false;
+    }
+
+    // Two frames with the same data are equal, for example a frame and its
+    // clone. Data without bytes is not compared.
+    if ((left.data == right.data) || (left.size <= 0))
+    {
+        return true;
+    }
+
+    // A frame which has a data size and no data is not equal to a frame with
+    // data.
+    if ((left.data == nullptr) || (right.data == nullptr))
+    {
+        return false;
+    }
+
+    return areBytesEqual(left.data, right.data, static_cast<size_t>(left.size));
+}
+
+
+
+bool rapidpixel::operator!=(const Frame& left, const Frame& right)
+{
+    return !(left == right);
 }
