@@ -135,8 +135,9 @@ public:
     Frame() = default;
 
     /// Constructor with parameters.
-    Frame(int32_t frameWidth, int32_t frameHeight, Fourcc pixelFormat,
-          int32_t dataSize = 0, uint8_t* frameData = nullptr);
+    Frame(
+            int32_t frameWidth, int32_t frameHeight, Fourcc pixelFormat,
+            int32_t dataSize = 0, uint8_t* frameData = nullptr);
 
     /// Destructor.
     ~Frame();
@@ -167,8 +168,8 @@ public:
     void serialize(uint8_t* serializedData, int32_t& serializedSize) const;
 
     /// Deserialize a frame which serialize(...) wrote.
-    [[nodiscard]] bool deserialize(uint8_t* serializedData,
-                                   int32_t serializedSize);
+    [[nodiscard]] bool deserialize(
+            uint8_t* serializedData, int32_t serializedSize);
 
     /// Width of the frame, pixels.
     int32_t width{0};
@@ -220,8 +221,9 @@ frame.data = pixels.data();
 The constructor allocates the memory for the width, the height and the pixel format and fills it with zeros. If data is given it is copied to the beginning of the memory. The frame is empty (it has no data, and its width, height and data size are 0) if the parameters are not valid: an unknown pixel format, a negative width or height, or a data size which does not fit in **int32_t**. A frame with the width or the height 0 is empty too. The constructor throws **std::bad_alloc** if the memory cannot be allocated. Constructor declaration:
 
 ```cpp
-Frame(int32_t frameWidth, int32_t frameHeight, Fourcc pixelFormat,
-      int32_t dataSize = 0, uint8_t* frameData = nullptr);
+Frame(
+        int32_t frameWidth, int32_t frameHeight, Fourcc pixelFormat,
+        int32_t dataSize = 0, uint8_t* frameData = nullptr);
 ```
 
 | Parameter   | Description                                                  |
@@ -357,7 +359,8 @@ rapidpixel::Frame second{first};
 std::cout << ((first == second) ? "Equal" : "Different") << std::endl;
 
 // Change one byte of the data.
-first.data[0U] = 1U;
+constexpr size_t FIRST_BYTE{0U};
+first.data[FIRST_BYTE] = 1U;
 std::cout << ((first == second) ? "Equal" : "Different") << std::endl;
 ```
 
@@ -408,9 +411,10 @@ rapidpixel::Frame clone{};
 frame.cloneTo(clone);
 
 // The clone shows every change of the data.
-frame.data[0U] = 1U;
+constexpr size_t FIRST_BYTE{0U};
+frame.data[FIRST_BYTE] = 1U;
 std::cout << "First byte of the clone: "
-          << static_cast<uint32_t>(clone.data[0U]) << std::endl;
+          << static_cast<uint32_t>(clone.data[FIRST_BYTE]) << std::endl;
 ```
 
 Console output:
@@ -485,8 +489,8 @@ Serialized data size: 307226 bytes
 The **deserialize(...)** method reads a frame which the [serialize(...)](#serialize-method) method wrote. The data is not trusted: the method checks the version of the format, the pixel format, the width, the height and the data size before it changes the frame, and it never reads outside of the given size. The memory is used again or allocated as the operator [=](#copy-operator) does. The serialized data can be a part of the memory of this frame. The size of the memory depends on the pixel format, the width and the height of the header. A frame which needs more than 268435456 bytes (256 MB) of memory is accepted only if it has at least one byte of data for every 1024 bytes of the memory: a short message cannot make a program allocate gigabytes. A program which needs a smaller limit checks the width (bytes 2 - 5) and the height (bytes 6 - 9) before the call. Method declaration:
 
 ```cpp
-[[nodiscard]] bool deserialize(uint8_t* serializedData,
-                               int32_t serializedSize);
+[[nodiscard]] bool deserialize(
+        uint8_t* serializedData, int32_t serializedSize);
 ```
 
 | Parameter      | Description                                                  |
@@ -755,6 +759,8 @@ constexpr int32_t FRAME_HEIGHT{480};
 constexpr int32_t FRAME_ID{10};
 /// Brightness of all pixels of the frame in the example.
 constexpr uint8_t BRIGHTNESS{128U};
+/// Position of the first pixel in the data of a frame.
+constexpr size_t FIRST_PIXEL{0U};
 /// Size of the header of the serialized data, bytes.
 constexpr size_t HEADER_SIZE{26U};
 
@@ -800,9 +806,9 @@ void printFrame(const char* name, const rapidpixel::Frame& frame)
         frame.data[i] = BRIGHTNESS;
     }
     std::cout << "First pixel of the copy: "
-              << static_cast<uint32_t>(copy.data[0U])
-              << ", of the clone: " << static_cast<uint32_t>(clone.data[0U])
-              << std::endl;
+              << static_cast<uint32_t>(copy.data[FIRST_PIXEL])
+              << ", of the clone: "
+              << static_cast<uint32_t>(clone.data[FIRST_PIXEL]) << std::endl;
 
     // Serialize the frame. The buffer needs 26 bytes more than the data.
     std::vector<uint8_t> buffer(dataSize + HEADER_SIZE);
@@ -824,7 +830,7 @@ void printFrame(const char* name, const rapidpixel::Frame& frame)
               << std::endl;
 
     // Data which is not valid is rejected.
-    buffer[0U] = 0U;
+    buffer.front() = 0U;
     if (deserialized.deserialize(buffer.data(), serializedSize))
     {
         std::cerr << "Not valid data was accepted" << std::endl;

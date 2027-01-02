@@ -260,10 +260,11 @@ void moveBytes(const uint8_t* source, size_t size, uint8_t* target) noexcept
         for (size_t i{pos}; i < blockEnd; ++i)
         {
             const uint32_t bits{loadByte(first, i) ^ loadByte(second, i)};
+            // Both values have 8 bits, so the result fits into a byte.
             difference = static_cast<uint8_t>(
                     static_cast<uint32_t>(difference) | bits);
         }
-        if (difference != 0U)
+        if (static_cast<uint32_t>(difference) != 0U)
         {
             return false;
         }
@@ -300,31 +301,26 @@ rapidpixel::Frame::Frame(
 {
     // A frame without pixels has no width and no height.
     const bool hasPixels{(frameWidth != 0) && (frameHeight != 0)};
-    const int32_t newWidth{hasPixels ? frameWidth : 0};
-    const int32_t newHeight{hasPixels ? frameHeight : 0};
+    Frame header{};
+    header.width = hasPixels ? frameWidth : 0;
+    header.height = hasPixels ? frameHeight : 0;
+    header.fourcc = pixelFormat;
 
     // The frame stays empty if its parameters are not valid.
     const int64_t memorySize{
-        calculateDataSize(pixelFormat, newWidth, newHeight)};
+        calculateDataSize(pixelFormat, header.width, header.height)};
     if (memorySize < 0)
     {
         return;
     }
 
     // The data of the user is copied if it fits in the memory: its size is
-    // the data size of the frame.
+    // the data size of the frame. The size of the memory fits in int32_t:
+    // calculateDataSize(...) checks it.
     const bool isDataCopied{(frameData != nullptr) && (dataSize >= 0) &&
                             (dataSize <= memorySize)};
-    const size_t copySize{
-        isDataCopied ? static_cast<size_t>(dataSize) : size_t{0U}};
-    m_memory = makeMemory(static_cast<size_t>(memorySize), frameData, copySize);
-
-    width = newWidth;
-    height = newHeight;
-    fourcc = pixelFormat;
-    // The size of the memory fits in int32_t: calculateDataSize(...) checks it.
-    size = isDataCopied ? dataSize : static_cast<int32_t>(memorySize);
-    data = m_memory.empty() ? nullptr : m_memory.data();
+    header.size = isDataCopied ? dataSize : static_cast<int32_t>(memorySize);
+    copyFrame(header, isDataCopied ? frameData : nullptr);
 }
 
 
@@ -338,8 +334,8 @@ rapidpixel::Frame::~Frame()
 
 rapidpixel::Frame::Frame(Frame& src)
 {
-    // The new frame is empty: the operator allocates memory for the copy.
-    *this = src;
+    // The new frame is empty: the method allocates memory for the copy.
+    copyFrame(src, src.data);
 }
 
 

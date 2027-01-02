@@ -69,10 +69,10 @@ void require(bool property) noexcept
 {
     if (data.size() < HEADER_SIZE)
     {
-        return 0U;
+        return uint64_t{0U};
     }
-    const uint64_t width{loadNumber(data, WIDTH_POS)};
-    const uint64_t height{loadNumber(data, HEIGHT_POS)};
+    const uint64_t width{static_cast<uint64_t>(loadNumber(data, WIDTH_POS))};
+    const uint64_t height{static_cast<uint64_t>(loadNumber(data, HEIGHT_POS))};
     return width * height;
 }
 

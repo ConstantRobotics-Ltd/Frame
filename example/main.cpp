@@ -17,6 +17,8 @@ constexpr int32_t FRAME_HEIGHT{480};
 constexpr int32_t FRAME_ID{10};
 /// Brightness of all pixels of the frame in the example.
 constexpr uint8_t BRIGHTNESS{128U};
+/// Position of the first pixel in the data of a frame.
+constexpr size_t FIRST_PIXEL{0U};
 /// Size of the header of the serialized data, bytes.
 constexpr size_t HEADER_SIZE{26U};
 
@@ -62,9 +64,9 @@ void printFrame(const char* name, const rapidpixel::Frame& frame)
         frame.data[i] = BRIGHTNESS;
     }
     std::cout << "First pixel of the copy: "
-              << static_cast<uint32_t>(copy.data[0U])
-              << ", of the clone: " << static_cast<uint32_t>(clone.data[0U])
-              << std::endl;
+              << static_cast<uint32_t>(copy.data[FIRST_PIXEL])
+              << ", of the clone: "
+              << static_cast<uint32_t>(clone.data[FIRST_PIXEL]) << std::endl;
 
     // Serialize the frame. The buffer needs 26 bytes more than the data.
     std::vector<uint8_t> buffer(dataSize + HEADER_SIZE);
@@ -86,7 +88,7 @@ void printFrame(const char* name, const rapidpixel::Frame& frame)
               << std::endl;
 
     // Data which is not valid is rejected.
-    buffer[0U] = 0U;
+    buffer.front() = 0U;
     if (deserialized.deserialize(buffer.data(), serializedSize))
     {
         std::cerr << "Not valid data was accepted" << std::endl;

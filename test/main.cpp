@@ -217,7 +217,7 @@ template <class To, class From>
 
 /// Fill the data of a frame with the test data. The first byte has the
 /// number first. The data size of the frame must not be negative.
-void fillData(rapidpixel::Frame& frame, size_t first = 0U)
+void fillData(rapidpixel::Frame& frame, size_t first = 0U) noexcept
 {
     const size_t size{static_cast<size_t>(frame.size)};
     for (size_t i{0U}; i < size; ++i)
@@ -281,7 +281,8 @@ void fillData(rapidpixel::Frame& frame, size_t first = 0U)
 
 
 /// Get the attributes of a frame.
-[[nodiscard]] Attributes readAttributes(const rapidpixel::Frame& frame)
+[[nodiscard]] Attributes readAttributes(
+        const rapidpixel::Frame& frame) noexcept
 {
     return Attributes{frame.width, frame.height, frame.fourcc,
                       frame.size, frame.frameId, frame.sourceId};
@@ -358,7 +359,8 @@ void printAttributes(const char* title, const Attributes& attributes)
         std::cout << text << ": the frame has no memory" << std::endl;
         return false;
     }
-    for (size_t i{0U}; i < expected.size(); ++i)
+    const size_t size{expected.size()};
+    for (size_t i{0U}; i < size; ++i)
     {
         if (frame.data[i] != expected[i])
         {
@@ -427,11 +429,12 @@ void printAttributes(const char* title, const Attributes& attributes)
 /// Store a number in the serialized data: 4 bytes, the least significant
 /// byte first. The 4 bytes from the position must be inside the data.
 void storeNumber(std::vector<uint8_t>& data, size_t pos, int32_t number)
+        noexcept
 {
     uint32_t bits{bitCast<uint32_t>(number)};
     for (size_t i{0U}; i < sizeof(bits); ++i)
     {
-        data.at(pos + i) = static_cast<uint8_t>(bits & BYTE_MASK);
+        data[pos + i] = static_cast<uint8_t>(bits & BYTE_MASK);
         bits >>= BITS_IN_BYTE;
     }
 }
@@ -440,7 +443,8 @@ void storeNumber(std::vector<uint8_t>& data, size_t pos, int32_t number)
 
 /// Get a number from the serialized data. The 4 bytes from the position must
 /// be inside the data.
-[[nodiscard]] int32_t loadNumber(const std::vector<uint8_t>& data, size_t pos)
+[[nodiscard]] int32_t loadNumber(
+        const std::vector<uint8_t>& data, size_t pos) noexcept
 {
     uint32_t bits{0U};
     for (size_t i{sizeof(bits)}; i > 0U; --i)
@@ -500,8 +504,9 @@ void storeNumber(std::vector<uint8_t>& data, size_t pos, int32_t number)
 /// Let an empty frame use the data of the test: the frame does not own it.
 /// The frame is not returned from the function, because a copy of it would
 /// own its data.
-void setView(rapidpixel::Frame& frame, const Attributes& attributes,
-             uint8_t* data)
+void setView(
+        rapidpixel::Frame& frame, const Attributes& attributes,
+        uint8_t* data) noexcept
 {
     frame.width = attributes.width;
     frame.height = attributes.height;
@@ -639,8 +644,8 @@ void setView(rapidpixel::Frame& frame, const Attributes& attributes,
 
     // Data of every size up to the size of the pixel format. The data size
     // of the frame is the size of the data.
-    const size_t memorySize{static_cast<size_t>(SMALL_SIZE)};
-    for (size_t size{0U}; size <= memorySize; ++size)
+    constexpr size_t MEMORY_SIZE{static_cast<size_t>(SMALL_SIZE)};
+    for (size_t size{0U}; size <= MEMORY_SIZE; ++size)
     {
         std::vector<uint8_t> data{makeData(size)};
         // One more byte: the pointer to the data is never nullptr.
@@ -652,7 +657,7 @@ void setView(rapidpixel::Frame& frame, const Attributes& attributes,
         const Attributes expected{
             SMALL_SIDE, SMALL_SIDE, rapidpixel::Fourcc::GRAY, dataSize, 0, 0};
         data.pop_back();
-        if (!checkFrame(frame, expected, makeMemory(data, memorySize),
+        if (!checkFrame(frame, expected, makeMemory(data, MEMORY_SIZE),
                         "Frame with less data"))
         {
             return false;
@@ -714,11 +719,11 @@ void setView(rapidpixel::Frame& frame, const Attributes& attributes,
 [[nodiscard]] bool constructorNotValidTest()
 {
     using rapidpixel::Fourcc;
-    std::vector<uint8_t> data{makeData(4U)};
+    std::vector<uint8_t> data{makeData(size_t{4U})};
 
     // The sizes are the smallest ones whose data does not fit in int32_t, a
     // product which does not fit in 64 bits and negative values.
-    const Fourcc unknown{static_cast<Fourcc>(UNKNOWN_FOURCC)};
+    constexpr Fourcc UNKNOWN{static_cast<Fourcc>(UNKNOWN_FOURCC)};
     const std::vector<Attributes> notValid{
         {-1, 480, Fourcc::BGR24, 0, 0, 0},
         {640, -480, Fourcc::BGR24, 0, 0, 0},
@@ -733,10 +738,10 @@ void setView(rapidpixel::Frame& frame, const Attributes& attributes,
         {32768, 32768, Fourcc::YUYV, 0, 0, 0},
         {23171, 23171, Fourcc::JPEG, 0, 0, 0},
         {MAX_INT, 2, Fourcc::GRAY, 0, 0, 0},
-        {1, 1, unknown, 0, 0, 0},
-        {640, 480, unknown, 0, 0, 0},
-        {0, 0, unknown, 0, 0, 0},
-        {0, 480, unknown, 0, 0, 0}};
+        {1, 1, UNKNOWN, 0, 0, 0},
+        {640, 480, UNKNOWN, 0, 0, 0},
+        {0, 0, UNKNOWN, 0, 0, 0},
+        {0, 480, UNKNOWN, 0, 0, 0}};
     for (const Attributes& params : notValid)
     {
         const rapidpixel::Frame frame{
@@ -764,7 +769,7 @@ void setView(rapidpixel::Frame& frame, const Attributes& attributes,
 /// keeps the pixel format.
 [[nodiscard]] bool constructorNoPixelsTest()
 {
-    std::vector<uint8_t> data{makeData(4U)};
+    std::vector<uint8_t> data{makeData(size_t{4U})};
     const std::vector<FrameSize> sizes{
         {0, 0}, {0, 480}, {640, 0}, {-1, 0}, {0, -1}, {0, MAX_INT}};
     for (const rapidpixel::Fourcc fourcc : FORMATS)
@@ -862,7 +867,7 @@ void setView(rapidpixel::Frame& frame, const Attributes& attributes,
 
     // The data size of the target says how many bytes of its memory can be
     // used: it is 0 now, and larger data needs new memory.
-    std::vector<uint8_t> data{makeData(1U)};
+    std::vector<uint8_t> data{makeData(size_t{1U})};
     const rapidpixel::Frame source{
         SMALL_SIDE, SMALL_SIDE, Fourcc::GRAY, 1, data.data()};
     target = source;
@@ -928,14 +933,14 @@ void setView(rapidpixel::Frame& frame, const Attributes& attributes,
 [[nodiscard]] bool copyUserDataTest()
 {
     using rapidpixel::Fourcc;
-    const Fourcc unknown{static_cast<Fourcc>(UNKNOWN_FOURCC)};
+    constexpr Fourcc UNKNOWN{static_cast<Fourcc>(UNKNOWN_FOURCC)};
     constexpr int32_t DATA_SIZE{1000};
     std::vector<uint8_t> data{makeData(static_cast<size_t>(DATA_SIZE))};
     const std::vector<Attributes> sources{
         {0, 0, Fourcc::H264, DATA_SIZE, 5, 6},
         {8, 8, Fourcc::HEVC, DATA_SIZE, 5, 6},
         {2, 2, Fourcc::GRAY, DATA_SIZE, 5, 6},
-        {10, 10, unknown, 100, 5, 6},
+        {10, 10, UNKNOWN, 100, 5, 6},
         {-5, 7, Fourcc::GRAY, 100, 5, 6},
         {5, -7, Fourcc::JPEG, 100, 5, 6},
         {65535, 65535, Fourcc::BGR24, 100, 5, 6}};
@@ -1106,7 +1111,8 @@ void setView(rapidpixel::Frame& frame, const Attributes& attributes,
     const bool isKept{checkFrame(original, attributes, data,
                                  "Original frame after another format")};
     const bool isCloneCopied{checkFrame(
-            clone, readAttributes(other),
+            clone,
+            readAttributes(other),
             readData(other, static_cast<size_t>(other.size)),
             "Clone with own memory")};
     if ((!isKept) || (!isCloneCopied))
@@ -1159,8 +1165,11 @@ void setView(rapidpixel::Frame& frame, const Attributes& attributes,
     setView(noData, noDataAttributes, nullptr);
     const rapidpixel::Frame& noDataReference{noData};
     noData = noDataReference;
-    if ((noData.data != nullptr) ||
-        (!checkAttributes(noData, noDataAttributes, "Frame without data")))
+    if (noData.data != nullptr)
+    {
+        return fail("The frame without data got memory");
+    }
+    if (!checkAttributes(noData, noDataAttributes, "Frame without data"))
     {
         return fail("The frame without data changed");
     }
@@ -1439,7 +1448,8 @@ void setView(rapidpixel::Frame& frame, const Attributes& attributes,
 
     // One byte of the data is different.
     setView(second, attributes, sameData.data());
-    for (size_t i{0U}; i < sameData.size(); ++i)
+    const size_t dataSize{sameData.size()};
+    for (size_t i{0U}; i < dataSize; ++i)
     {
         const uint8_t value{sameData[i]};
         sameData[i] = static_cast<uint8_t>(
@@ -1459,7 +1469,7 @@ void setView(rapidpixel::Frame& frame, const Attributes& attributes,
     // The smallest frames: one byte of data.
     const Attributes oneByte{1, 1, Fourcc::GRAY, 1, 5, 6};
     setView(first, oneByte, data.data());
-    setView(second, oneByte, &data[1U]);
+    setView(second, oneByte, &data[size_t{1U}]);
     return checkCompare(first, second, false, "Frames with one byte");
 }
 
@@ -1503,7 +1513,7 @@ void setView(rapidpixel::Frame& frame, const Attributes& attributes,
 {
     using rapidpixel::Fourcc;
     std::vector<uint8_t> data{makeData(TINY_SIZE)};
-    std::vector<uint8_t> otherData{makeData(TINY_SIZE, 1U)};
+    std::vector<uint8_t> otherData{makeData(TINY_SIZE, size_t{1U})};
     const Attributes attributes{4, 4, Fourcc::GRAY, 16, 5, 6};
     rapidpixel::Frame withData{};
     setView(withData, attributes, data.data());
@@ -1534,7 +1544,10 @@ void setView(rapidpixel::Frame& frame, const Attributes& attributes,
                                             "Size which is not positive")};
         second.data = nullptr;
         const bool isNoDataEqual{checkCompare(
-                first, second, true, "Size which is not positive, no data")};
+                first,
+                second,
+                true,
+                "Size which is not positive, no data")};
         if ((!isSizeEqual) || (!isNoDataEqual))
         {
             std::cout << "Size " << size << std::endl;
@@ -1568,7 +1581,8 @@ void setView(rapidpixel::Frame& frame, const Attributes& attributes,
     fillData(source);
     frame = source;
     const bool isUsed{checkFrame(
-            frame, readAttributes(source),
+            frame,
+            readAttributes(source),
             readData(source, static_cast<size_t>(source.size)),
             "Frame after release")};
     if ((!isReleased) || (!isStillEmpty) || (!isUsed))
@@ -1774,6 +1788,20 @@ void setView(rapidpixel::Frame& frame, const Attributes& attributes,
 
 
 
+/// Check that data with a changed byte is rejected. Data which is equal to the
+/// known data is not checked.
+[[nodiscard]] bool isChangeRejected(
+        const std::vector<uint8_t>& data, const std::vector<uint8_t>& known)
+{
+    if (data == known)
+    {
+        return true;
+    }
+    return isRejected(data);
+}
+
+
+
 /// Deserialization of not valid data test: every truncation of the data,
 /// longer data, wrong versions and a pointer which is nullptr are rejected.
 [[nodiscard]] bool deserializationNotValidDataTest()
@@ -1805,7 +1833,7 @@ void setView(rapidpixel::Frame& frame, const Attributes& attributes,
         for (uint32_t value{0U}; value < BYTE_VALUES_NUMBER; ++value)
         {
             data[pos] = static_cast<uint8_t>(value);
-            if ((data[pos] != known[pos]) && (!isRejected(data)))
+            if (!isChangeRejected(data, known))
             {
                 std::cout << "Value " << value << " of byte " << pos
                           << std::endl;
@@ -1944,11 +1972,12 @@ void setView(rapidpixel::Frame& frame, const Attributes& attributes,
         const std::vector<uint8_t> data{
             makeData(static_cast<size_t>(attributes.size))};
         rapidpixel::Frame frame{};
-        const bool isRead{
+        bool isCorrect{
             deserializeFrame(frame, makeSerialized(attributes, data))};
-        const bool isCorrect{
-            isRead && checkAttributes(frame, attributes, "Large frame") &&
-            checkData(frame, data, "Large frame")};
+        if (isCorrect)
+        {
+            isCorrect = checkFrame(frame, attributes, data, "Large frame");
+        }
         if (!isCorrect)
         {
             printAttributes("  not accepted: ", attributes);
@@ -1957,7 +1986,8 @@ void setView(rapidpixel::Frame& frame, const Attributes& attributes,
         // The memory behind the data is filled with zeros up to its end.
         const FrameSize frameSize{frame.width, frame.height};
         const int32_t memorySize{expectedSize(frame.fourcc, frameSize)};
-        if (frame.data[static_cast<size_t>(memorySize) - 1U] != 0U)
+        const size_t lastPos{static_cast<size_t>(memorySize) - 1U};
+        if (static_cast<uint32_t>(frame.data[lastPos]) != 0U)
         {
             return fail("The last byte of the memory is not 0");
         }
@@ -2063,7 +2093,8 @@ void setView(rapidpixel::Frame& frame, const Attributes& attributes,
         const std::vector<uint8_t> data{
             makeData(static_cast<size_t>(attributes.size))};
         const int32_t memorySize{std::max(
-                expectedSize(attributes.fourcc, frameSize), attributes.size)};
+                expectedSize(attributes.fourcc, frameSize),
+                attributes.size)};
         const std::vector<uint8_t> memory{
             makeMemory(data, static_cast<size_t>(memorySize))};
         const std::vector<uint8_t> serialized{
@@ -2097,7 +2128,8 @@ void setView(rapidpixel::Frame& frame, const Attributes& attributes,
     rapidpixel::Frame frame{SMALL_SIDE, SMALL_SIDE, Fourcc::GRAY};
     const Attributes noPixels{0, 0, Fourcc::HEVC, 0, 0, 0};
     if (!deserializeFrame(
-                frame, makeSerialized(noPixels, std::vector<uint8_t>{})))
+            frame,
+            makeSerialized(noPixels, std::vector<uint8_t>{})))
     {
         return fail("Can't deserialize a frame without pixels");
     }
@@ -2198,14 +2230,14 @@ void setView(rapidpixel::Frame& frame, const Attributes& attributes,
 
 /// Check if the header of the data describes a frame with more pixels than
 /// the damaged data test uses.
-[[nodiscard]] bool isTooLarge(const std::vector<uint8_t>& data)
+[[nodiscard]] bool isTooLarge(const std::vector<uint8_t>& data) noexcept
 {
     if (data.size() < static_cast<size_t>(HEADER_SIZE))
     {
         return false;
     }
-    const int64_t width{loadNumber(data, WIDTH_POS)};
-    const int64_t height{loadNumber(data, HEIGHT_POS)};
+    const int64_t width{static_cast<int64_t>(loadNumber(data, WIDTH_POS))};
+    const int64_t height{static_cast<int64_t>(loadNumber(data, HEIGHT_POS))};
     return (width > 0) && (height > 0) &&
            ((width * height) > MAX_DAMAGED_PIXELS);
 }
@@ -2231,7 +2263,12 @@ void setView(rapidpixel::Frame& frame, const Attributes& attributes,
         const std::vector<uint8_t> data{
             makeDamagedData(random, serializeFrame(source))};
         rapidpixel::Frame frame{};
-        if (isTooLarge(data) || (!deserializeFrame(frame, data)))
+        bool isAccepted{!isTooLarge(data)};
+        if (isAccepted)
+        {
+            isAccepted = deserializeFrame(frame, data);
+        }
+        if (!isAccepted)
         {
             ++rejectedNumber;
             if (!checkEmpty(frame, rapidpixel::Fourcc::YUV24,
@@ -2266,7 +2303,7 @@ void setView(rapidpixel::Frame& frame, const Attributes& attributes,
     const std::vector<uint8_t> expected{makeData(TINY_SIZE)};
     std::vector<uint8_t> userData{expected};
     rapidpixel::Frame source{2, 2, Fourcc::BGR24};
-    fillData(source, 1U);
+    fillData(source, size_t{1U});
     const Attributes attributes{readAttributes(source)};
     const std::vector<uint8_t> data{
         readData(source, static_cast<size_t>(source.size))};

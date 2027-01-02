@@ -96,8 +96,8 @@ class Frame
 public:
 
     /**
-     * @brief Default constructor. The frame is empty: it has no data, and the
-     * width, the height, the data size and the IDs are 0.
+     * @brief Default constructor: makes an empty frame without data, whose
+     * width, height, data size and IDs are 0.
      */
     Frame() = default;
 
@@ -122,18 +122,23 @@ public:
      * If the data is copied, dataSize is the data size of the frame. The
      * pointer is used only during the call.
      */
-    Frame(int32_t frameWidth, int32_t frameHeight, Fourcc pixelFormat,
-          int32_t dataSize = 0, uint8_t* frameData = nullptr);
+    Frame(
+            int32_t frameWidth, int32_t frameHeight, Fourcc pixelFormat,
+            int32_t dataSize = 0, uint8_t* frameData = nullptr);
 
     /**
-     * @brief Destructor. Releases the memory which the frame owns.
+     * @brief Destructor.
+     *
+     * Releases the memory which the frame owns.
      */
     ~Frame();
 
     /**
-     * @brief Copy constructor. The new frame gets memory of its own with a
-     * copy of the data. The constructor throws std::bad_alloc if the memory
-     * cannot be allocated.
+     * @brief Copy constructor.
+     *
+     * The new frame gets memory of its own with a copy of the data. The
+     * constructor throws std::bad_alloc if the memory cannot be allocated.
+     *
      * @param src Frame to copy.
      */
     Frame(Frame& src);
@@ -238,8 +243,8 @@ public:
      * not valid or the memory cannot be allocated). If FALSE is returned the
      * frame is not changed.
      */
-    [[nodiscard]] bool deserialize(uint8_t* serializedData,
-                                   int32_t serializedSize);
+    [[nodiscard]] bool deserialize(
+            uint8_t* serializedData, int32_t serializedSize);
 
     /// Width of the frame, pixels.
     int32_t width{0};
@@ -259,8 +264,10 @@ public:
 private:
 
     /**
-     * @brief Copy the attributes of a frame and data into this frame. See the
-     * assignment operator.
+     * @brief Copy the attributes of a frame and data into this frame.
+     *
+     * See the assignment operator.
+     *
      * @param src Frame with the attributes. It must be another object.
      * @param srcData Data of the data size of src. If nullptr the memory of
      * this frame is not changed, and new memory is filled with zeros.
